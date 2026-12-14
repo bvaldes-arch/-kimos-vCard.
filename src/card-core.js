@@ -222,6 +222,27 @@ var KVC = (function () {
   EN['Acerca la etiqueta NFC a la parte trasera del teléfono…'] = 'Hold the NFC tag to the back of the phone…';
   EN['Listo: la etiqueta abre '] = 'Done: the tag opens '; EN['tu contacto'] = 'your contact'; EN['tu tarjeta'] = 'your card';
   EN['No se pudo grabar: '] = 'Could not write: ';
+  [['Herramientas NFC', 'NFC tools'], ['Tu tarjeta NFC', 'Your NFC card'], ['Qué grabar', 'What to write'],
+   ['Graba tu tarjeta en una tarjeta o llavero NFC: al acercar un teléfono, se abre al instante. El QR sigue de respaldo.', 'Write your card to an NFC card or key fob: tap a phone and it opens instantly. The QR stays as a backup.'],
+   ['Mi página de perfil', 'My profile page'], ['Abre tu tarjeta con todos tus canales. Recomendado.', 'Opens your card with every channel. Recommended.'],
+   ['Mi contacto (sin internet)', 'My contact (offline)'], ['Guarda tu contacto directo en la agenda, aunque no haya señal.', 'Saves your contact straight to the phone, even without signal.'],
+   ['WhatsApp directo', 'Direct WhatsApp'], ['Abre un chat contigo con el mensaje inicial.', 'Opens a chat with you and the first message.'],
+   ['cabe en una etiqueta ', 'fits on an '], [' o mayor', ' tag or larger'], [' o NTAG216', ' or NTAG216 tag'],
+   ['demasiado grande para una etiqueta NTAG; usa «Mi página de perfil»', 'too large for an NTAG tag; use “My profile page”'],
+   ['Grabar', 'Write'], ['Verificar', 'Verify'], ['Borrar', 'Erase'], ['Bloquear', 'Lock'], ['Copiar contenido', 'Copy content'], ['Contenido copiado', 'Content copied'],
+   ['Grabada: ', 'Written: '], ['No se pudo: ', 'Could not: '], ['no se detectó ninguna etiqueta en 20 segundos', 'no tag detected in 20 seconds'],
+   ['La etiqueta está vacía.', 'The tag is empty.'], ['Verificada: la etiqueta abre ', 'Verified: the tag opens '], ['La etiqueta tiene otro contenido: ', 'The tag holds something else: '],
+   ['No se pudo leer la etiqueta. Inténtalo otra vez.', 'Could not read the tag. Try again.'], ['Acerca la etiqueta para leerla…', 'Hold the tag to read it…'],
+   ['Etiqueta borrada.', 'Tag erased.'], ['Este Chrome no permite bloquear etiquetas. Actualízalo o usa NFC Tools.', 'This Chrome cannot lock tags. Update it or use NFC Tools.'],
+   ['Tocar otra vez: es permanente', 'Tap again: it is permanent'], ['Bloquear impide volver a grabar la etiqueta, para siempre. Verifícala antes.', 'Locking stops the tag from ever being rewritten. Verify it first.'],
+   ['Etiqueta bloqueada: ya nadie puede regrabarla.', 'Tag locked: nobody can rewrite it.'], ['Este teléfono puede grabar etiquetas NFC.', 'This phone can write NFC tags.'],
+   ['En iPhone, Safari no puede grabar NFC. Usa la app gratuita NFC Tools:', 'On iPhone, Safari cannot write NFC. Use the free NFC Tools app:'],
+   ['Toca «Copiar contenido» (abajo).', 'Tap “Copy content” (below).'], ['En NFC Tools: Escribir → Añadir un registro → URL/URI (o Contacto) → pega.', 'In NFC Tools: Write → Add a record → URL/URI (or Contact) → paste.'],
+   ['Toca Escribir y acerca la etiqueta a la parte superior del iPhone.', 'Tap Write and hold the tag to the top of the iPhone.'],
+   ['Abre esta página en Chrome para grabar desde aquí.', 'Open this page in Chrome to write from here.'],
+   ['Para grabar, abre esta página en un teléfono Android con Chrome. Escanea:', 'To write, open this page on an Android phone with Chrome. Scan:'],
+   ['Etiquetas recomendadas: NTAG215 o NTAG216 (tarjeta PVC, llavero o sticker). Las tarjetas metálicas necesitan antena «on-metal».', 'Recommended tags: NTAG215 or NTAG216 (PVC card, key fob or sticker). Metal cards need an on-metal antenna.']
+  ].forEach(function (x) { EN[x[0]] = x[1]; });
   function tr(lang, s) { return lang === 'en' && EN[s] ? EN[s] : s; }
   function pickLang(opts) {
     if (opts && (opts.lang === 'es' || opts.lang === 'en')) return opts.lang;
@@ -656,8 +677,8 @@ var KVC = (function () {
     var cur = null;
     function run(o) {
       if (cur) cur.destroy();
-      cur = mountOnce(root, profile, o, function (lang, view) {
-        run(Object.assign({}, o, { lang: lang, view: view }));
+      cur = mountOnce(root, profile, o, function (lang, view, extra) {
+        run(Object.assign({}, o, { lang: lang, view: view }, extra || {}));
       });
       ctl.qrUrl = cur.qrUrl; ctl.profile = cur.profile; ctl.setView = cur.setView; ctl.lang = cur.lang;
     }
@@ -679,7 +700,13 @@ var KVC = (function () {
     var L = links(p, lang);
     var dark = false;
     try { dark = opts.storage !== false && localStorage.getItem('kvc-theme') === 'dark'; } catch (e) { /* sin storage */ }
-    var view = opts.view === 'card' || opts.view === 'qr' ? opts.view : 'hub';
+    // Herramientas NFC (v2.1): visibles para el dueño con ?nfc=1 (o opts.nfcTools).
+    var qs = (function () { try { return new URLSearchParams(typeof location !== 'undefined' ? location.search : ''); } catch (e) { return { get: function () { return null; } }; } })();
+    var nfcOn = !!opts.nfcTools || qs.get('nfc') === '1';
+    var canNfc = typeof window !== 'undefined' && 'NDEFReader' in window && !opts.preview;
+    // Origen de la visita: ?src=nfc lo graban las etiquetas NFC; sirve para Medición.
+    var srcTag = String(opts.src || qs.get('src') || '').replace(/[^\w-]/g, '').slice(0, 20);
+    var view = ['card', 'qr', 'nfc'].indexOf(opts.view) >= 0 ? opts.view : (nfcOn ? 'nfc' : 'hub');
     var cleanups = [];
 
     /* Avisos */
@@ -787,6 +814,11 @@ var KVC = (function () {
       qrSlots.push({ el: el, logo: withLogo });
       return el;
     }
+    function qrSlotFor(text) {
+      var el = h('div', { class: 'kvc-qr-slot' });
+      try { el.appendChild(qrSvg(text, { dark: p.theme.ink })); } catch (e) { el.textContent = text; }
+      return el;
+    }
     function paintQr() {
       qrSlots.forEach(function (s) {
         try { s.el.replaceChildren(qrSvg(qrUrl, { dark: p.theme.ink, logo: s.logo ? R(p.logoMark) : '' })); }
@@ -820,7 +852,8 @@ var KVC = (function () {
             h('span', { class: 'kvc-head-sub', text: _('Tarjeta de Contacto Ejecutiva') }))),
         h('div', { class: 'kvc-head-actions' },
           h('nav', { class: 'kvc-tabs', 'aria-label': _('Vistas') },
-            tab('hub', 'contact', 'Hub'), tab('card', 'id-card', _('Tarjeta 3D')), tab('qr', 'qr-code', _('Código QR'))),
+            tab('hub', 'contact', 'Hub'), tab('card', 'id-card', _('Tarjeta 3D')), tab('qr', 'qr-code', _('Código QR')),
+            nfcOn ? tab('nfc', 'nfc', 'NFC') : null),
           h('button', { type: 'button', class: 'kvc-ibtn', title: _('Compartir tarjeta'), 'aria-label': _('Compartir'), on: { click: onShare } }, icon('share-2')),
           langBtn,
           themeBtn)));
@@ -877,7 +910,8 @@ var KVC = (function () {
         qr: String(stats.qr), lead: stats.lead, lang: lang, view: view,
         ref: (typeof document !== 'undefined' && document.referrer ? String(document.referrer).split('/')[2] || '' : '').slice(0, 80),
         mobile: /Mobi|Android|iPhone/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? '1' : '0',
-        m: (opts.member && opts.member.key) || ''
+        m: (opts.member && opts.member.key) || '',
+        src: srcTag
       });
       stats.sent = true; stats.dirty = false; stats.clicks = []; stats.saved = 0; stats.shared = 0; stats.qr = 0; stats.lead = '';
       try {
@@ -943,7 +977,7 @@ var KVC = (function () {
           method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify({ name: v.name, company: v.company, email: v.email, phone: v.phone, message: v.message, lang: lang,
             source: opts.preview ? 'vista previa' : (opts.source || 'tarjeta'), page: here.slice(0, 200),
-            for: (opts.member && opts.member.key) || '', forName: (opts.member && opts.member.key) ? p.name : '', _hp: hp.value })
+            for: (opts.member && opts.member.key) || '', forName: (opts.member && opts.member.key) ? p.name : '', via: srcTag, _hp: hp.value })
         }).then(function (r) {
           sendBtn.disabled = false;
           if (r.status === 429) { setMsg(_('Demasiados envíos seguidos. Espera un minuto.'), 'err'); waFallback.hidden = false; return; }
@@ -1070,25 +1104,13 @@ var KVC = (function () {
         h('button', { type: 'button', class: 'kvc-btn-s', on: { click: onShare } }, icon('share-2'), h('span', { text: _('Compartir') }))));
 
     /* ── Vista 3: Código QR ── */
-    /* Tarjeta NFC (v2.0): Chrome en Android graba el destino del QR en una
-       etiqueta NFC. Acercar un teléfono a la etiqueta abre la tarjeta. */
+    /* Acceso a las herramientas NFC desde Código QR (solo donde se puede grabar). */
     function nfcBox() {
-      if (opts.preview || typeof window === 'undefined' || !('NDEFReader' in window)) return null;
-      var msg = h('small', { class: 'kvc-nfc-msg', role: 'status' });
-      var btn = h('button', { type: 'button', class: 'kvc-btn-s kvc-nfc-btn', on: { click: function () {
-        var isVcard = qrUrl.indexOf('BEGIN:VCARD') === 0;
-        var rec = isVcard
-          ? { recordType: 'mime', mediaType: 'text/vcard', data: new TextEncoder().encode(qrUrl) }
-          : { recordType: 'url', data: qrUrl };
-        msg.textContent = _('Acerca la etiqueta NFC a la parte trasera del teléfono…');
-        try {
-          new window.NDEFReader().write({ records: [rec] }).then(function () {
-            msg.textContent = _('Listo: la etiqueta abre ') + (isVcard ? _('tu contacto') : _('tu tarjeta')) + '.';
-            track('nfc');
-          }).catch(function (e) { msg.textContent = _('No se pudo grabar: ') + ((e && e.message) || e); });
-        } catch (e) { msg.textContent = _('No se pudo grabar: ') + ((e && e.message) || e); }
-      } } }, icon('nfc'), h('span', { text: _('Grabar en tarjeta NFC') }));
-      return h('div', { class: 'kvc-nfc' }, btn, msg);
+      if (!canNfc) return null;
+      return h('div', { class: 'kvc-nfc' },
+        h('button', { type: 'button', class: 'kvc-btn-s kvc-nfc-btn', on: { click: function () {
+          if (!tabs.nfc) relaunch(lang, 'nfc', { nfcTools: true }); else setView('nfc');
+        } } }, icon('nfc'), h('span', { text: _('Grabar en tarjeta NFC') })));
     }
     var urlInput = h('input', { class: 'kvc-input kvc-mono', value: qrUrl, 'aria-label': _('Enlace de destino del QR'), spellcheck: 'false' });
     var urlMsg = h('small', { class: 'kvc-field-err' });
@@ -1150,6 +1172,154 @@ var KVC = (function () {
           h('button', { type: 'button', class: 'kvc-btn-s kvc-btn-s-primary', on: { click: onQrPng } }, icon('download'), h('span', { text: _('Descargar PNG HD') })),
           h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(qrUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar Enlace') })))));
 
+    /* ── Vista 4: Herramientas NFC (v2.1) ──
+       Como NFC Tools: elegir qué grabar, grabar, verificar leyendo la
+       etiqueta, borrar y bloquear. Web NFC existe en Chrome para Android; en
+       iPhone se graba con la app NFC Tools pegando el mismo enlace. */
+    var nfcView = null;
+    if (nfcOn) {
+      var withSrc = function (u) { return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'src=nfc'; };
+      var nfcCard = withSrc(baseQr.replace(/([?&])nfc=1&?/, '$1').replace(/[?&]$/, ''));
+      var payloads = [
+        { key: 'card', icon: 'contact', label: _('Mi página de perfil'), sub: _('Abre tu tarjeta con todos tus canales. Recomendado.'), type: 'url', value: nfcCard }
+      ];
+      if (p.name && (p.phone || p.email)) payloads.push({ key: 'vcard', icon: 'user-plus', label: _('Mi contacto (sin internet)'), sub: _('Guarda tu contacto directo en la agenda, aunque no haya señal.'), type: 'mime', value: vcardLite(p) });
+      if (L.whatsapp) payloads.push({ key: 'whatsapp', icon: 'whatsapp', label: _('WhatsApp directo'), sub: _('Abre un chat contigo con el mensaje inicial.'), type: 'url', value: L.whatsapp });
+      var sel = payloads[0];
+      var utf8len = function (t) { try { return new TextEncoder().encode(t).length; } catch (e) { return t.length; } };
+      var ndefBytes = function (pl) {
+        if (pl.type === 'mime') return utf8len(pl.value) + 'text/vcard'.length + 7;
+        var v = pl.value.replace(/^https:\/\/www\./, '').replace(/^https:\/\//, '');
+        return utf8len(v) + 1 + 7;
+      };
+      var tagFor = function (n) {
+        return n <= 137 ? 'NTAG213' : n <= 492 ? 'NTAG215' : n <= 868 ? 'NTAG216' : '';
+      };
+      var nfcLog = h('ol', { class: 'kvc-nfc-log', 'aria-live': 'polite' });
+      var say = function (t, kind) {
+        var li = h('li', { class: kind ? 'kvc-nfc-' + kind : '' }, h('span', { text: new Date().toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }), h('strong', { text: t }));
+        nfcLog.insertBefore(li, nfcLog.firstChild);
+      };
+      var sizeEl = h('p', { class: 'kvc-nfc-size' });
+      var optBtns = [];
+      var paintSel = function () {
+        optBtns.forEach(function (b) { b.classList.toggle('kvc-on', b.getAttribute('data-k') === sel.key); });
+        var n = ndefBytes(sel), t = tagFor(n);
+        sizeEl.textContent = n + ' bytes · ' + (t ? _('cabe en una etiqueta ') + t + (t === 'NTAG213' ? _(' o mayor') : t === 'NTAG215' ? _(' o NTAG216') : '') : _('demasiado grande para una etiqueta NTAG; usa «Mi página de perfil»'));
+      };
+      var opts2 = h('div', { class: 'kvc-nfc-opts', role: 'radiogroup', 'aria-label': _('Qué grabar') }, payloads.map(function (pl) {
+        var b = h('button', { type: 'button', role: 'radio', class: 'kvc-nfc-opt', 'data-k': pl.key, on: { click: function () { sel = pl; paintSel(); } } },
+          h('span', { class: 'kvc-nfc-opt-ic kvc-c-' + (pl.key === 'card' ? 'qr' : pl.key === 'vcard' ? 'email' : pl.key) }, icon(pl.icon)),
+          h('span', { class: 'kvc-nfc-opt-t' }, h('strong', { text: pl.label }), h('small', { text: pl.sub })));
+        optBtns.push(b);
+        return b;
+      }));
+      var record = function (pl) {
+        return pl.type === 'mime'
+          ? { recordType: 'mime', mediaType: 'text/vcard', data: new TextEncoder().encode(pl.value) }
+          : { recordType: 'url', data: pl.value };
+      };
+      var busyBtn = null;
+      var run = function (btn, fn) {
+        if (busyBtn) return;
+        busyBtn = btn; btn.disabled = true;
+        var done = function () { busyBtn = null; btn.disabled = false; };
+        try { Promise.resolve(fn()).then(done, function (e) { say(_('No se pudo: ') + ((e && e.message) || e), 'err'); done(); }); }
+        catch (e) { say(_('No se pudo: ') + ((e && e.message) || e), 'err'); done(); }
+      };
+      var decode = function (rec) {
+        if (!rec) return '';
+        if (rec.recordType === 'empty') return '';
+        try { return new TextDecoder(rec.encoding || 'utf-8').decode(rec.data); } catch (e) { return ''; }
+      };
+      var bWrite = h('button', { type: 'button', class: 'kvc-btn-s kvc-btn-s-primary' }, icon('nfc'), h('span', { text: _('Grabar') }));
+      var bVerify = h('button', { type: 'button', class: 'kvc-btn-s' }, icon('check'), h('span', { text: _('Verificar') }));
+      var bErase = h('button', { type: 'button', class: 'kvc-btn-s' }, icon('trash-2'), h('span', { text: _('Borrar') }));
+      var bLock = h('button', { type: 'button', class: 'kvc-btn-s kvc-nfc-lock' }, icon('lock'), h('span', { text: _('Bloquear') }));
+      var lockArmed = false;
+      bWrite.addEventListener('click', function () {
+        run(bWrite, function () {
+          say(_('Acerca la etiqueta NFC a la parte trasera del teléfono…'));
+          return new window.NDEFReader().write({ records: [record(sel)] }, { overwrite: true }).then(function () {
+            say(_('Grabada: ') + sel.label + ' (' + ndefBytes(sel) + ' bytes).', 'ok');
+            track('nfc');
+          });
+        });
+      });
+      bVerify.addEventListener('click', function () {
+        run(bVerify, function () {
+          return new Promise(function (resolve, reject) {
+            var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            var r = new window.NDEFReader();
+            var to = setTimeout(function () { if (ctrl) ctrl.abort(); reject(new Error(_('no se detectó ninguna etiqueta en 20 segundos'))); }, 20000);
+            r.onreading = function (ev) {
+              clearTimeout(to); if (ctrl) ctrl.abort();
+              var recs = (ev && ev.message && ev.message.records) || [];
+              var got = decode(recs[0]);
+              var match = payloads.filter(function (pl) { return pl.value === got; })[0];
+              if (!recs.length || !got) say(_('La etiqueta está vacía.'), 'err');
+              else if (match) say(_('Verificada: la etiqueta abre ') + match.label.toLowerCase() + '.', 'ok');
+              else say(_('La etiqueta tiene otro contenido: ') + got.slice(0, 80), 'err');
+              resolve();
+            };
+            r.onreadingerror = function () { say(_('No se pudo leer la etiqueta. Inténtalo otra vez.'), 'err'); };
+            say(_('Acerca la etiqueta para leerla…'));
+            r.scan(ctrl ? { signal: ctrl.signal } : undefined).catch(function (e) { clearTimeout(to); reject(e); });
+          });
+        });
+      });
+      bErase.addEventListener('click', function () {
+        run(bErase, function () {
+          say(_('Acerca la etiqueta NFC a la parte trasera del teléfono…'));
+          return new window.NDEFReader().write({ records: [{ recordType: 'empty' }] }, { overwrite: true }).then(function () { say(_('Etiqueta borrada.'), 'ok'); });
+        });
+      });
+      bLock.addEventListener('click', function () {
+        var r = new window.NDEFReader();
+        if (typeof r.makeReadOnly !== 'function') { say(_('Este Chrome no permite bloquear etiquetas. Actualízalo o usa NFC Tools.'), 'err'); return; }
+        if (!lockArmed) {
+          lockArmed = true; bLock.classList.add('kvc-armed');
+          bLock.lastChild.textContent = _('Tocar otra vez: es permanente');
+          say(_('Bloquear impide volver a grabar la etiqueta, para siempre. Verifícala antes.'), 'warn');
+          setTimeout(function () { lockArmed = false; bLock.classList.remove('kvc-armed'); bLock.lastChild.textContent = _('Bloquear'); }, 6000);
+          return;
+        }
+        lockArmed = false; bLock.classList.remove('kvc-armed'); bLock.lastChild.textContent = _('Bloquear');
+        run(bLock, function () {
+          say(_('Acerca la etiqueta NFC a la parte trasera del teléfono…'));
+          return r.makeReadOnly().then(function () { say(_('Etiqueta bloqueada: ya nadie puede regrabarla.'), 'ok'); });
+        });
+      });
+      var copyLink = h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(sel.value, _('Contenido copiado')); } } }, icon('copy'), h('span', { text: _('Copiar contenido') }));
+      var ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      var isIos = /iPhone|iPad|iPod/i.test(ua), isAndroid = /Android/i.test(ua);
+      var openHere = baseQr.replace(/([?&])src=[^&]*&?/, '$1').replace(/[?&]$/, '');
+      openHere = openHere + (openHere.indexOf('?') >= 0 ? '&' : '?') + 'nfc=1';
+      var guide;
+      if (canNfc) guide = h('p', { class: 'kvc-nfc-status kvc-nfc-ok' }, icon('check'), h('span', { text: _('Este teléfono puede grabar etiquetas NFC.') }));
+      else if (isIos) guide = h('div', { class: 'kvc-nfc-guide' },
+        h('p', { class: 'kvc-nfc-status' }, h('span', { text: _('En iPhone, Safari no puede grabar NFC. Usa la app gratuita NFC Tools:') })),
+        h('ol', null,
+          h('li', { text: _('Toca «Copiar contenido» (abajo).') }),
+          h('li', { text: _('En NFC Tools: Escribir → Añadir un registro → URL/URI (o Contacto) → pega.') }),
+          h('li', { text: _('Toca Escribir y acerca la etiqueta a la parte superior del iPhone.') })));
+      else guide = h('div', { class: 'kvc-nfc-guide' },
+        h('p', { class: 'kvc-nfc-status' }, h('span', { text: isAndroid ? _('Abre esta página en Chrome para grabar desde aquí.') : _('Para grabar, abre esta página en un teléfono Android con Chrome. Escanea:') })),
+        isAndroid ? null : h('div', { class: 'kvc-nfc-qr' }, qrSlotFor(openHere)));
+      nfcView = h('section', { class: 'kvc-view kvc-nfcview', 'data-view': 'nfc' },
+        h('div', { class: 'kvc-panel kvc-panel-qr' },
+          cornerLogo('kvc-corner-tr'),
+          h('span', { class: 'kvc-kicker' }, icon('nfc'), h('span', { text: _('Herramientas NFC') })),
+          h('h2', { class: 'kvc-qr-title', text: _('Tu tarjeta NFC') }),
+          h('p', { class: 'kvc-qr-sub', text: _('Graba tu tarjeta en una tarjeta o llavero NFC: al acercar un teléfono, se abre al instante. El QR sigue de respaldo.') }),
+          guide,
+          h('div', { class: 'kvc-field' }, h('label', null, h('span', { text: _('Qué grabar') })), opts2, sizeEl),
+          h('div', { class: 'kvc-nfc-actions' }, canNfc ? [bWrite, bVerify, bErase, bLock] : null, copyLink),
+          nfcLog,
+          h('p', { class: 'kvc-nfc-tip', text: _('Etiquetas recomendadas: NTAG215 o NTAG216 (tarjeta PVC, llavero o sticker). Las tarjetas metálicas necesitan antena «on-metal».') })));
+      paintSel();
+    }
+
     /* ── Pie ── */
     var footer = h('footer', { class: 'kvc-foot' },
       h('div', { class: 'kvc-foot-in' },
@@ -1168,7 +1338,7 @@ var KVC = (function () {
       class: 'kvc' + (dark ? ' kvc-dark' : '') + (opts.preview ? ' kvc-preview' : ''),
       style: '--kvc-primary:' + p.theme.primary + ';--kvc-ink:' + p.theme.ink + ';--kvc-soft:' + p.theme.soft + ';--kvc-accent:' + p.theme.accent +
         (p.font ? ';font-family:"' + p.font + '","Plus Jakarta Sans",Inter,-apple-system,"Segoe UI",Roboto,sans-serif' : '')
-    }, bg, header, h('main', { class: 'kvc-body' }, hub, cardView, qrView), footer, modalHost, toastEl);
+    }, bg, header, h('main', { class: 'kvc-body' }, hub, cardView, qrView, nfcView), footer, modalHost, toastEl);
 
     wrap.addEventListener('click', function (e) {
       var el = e.target && e.target.closest ? e.target.closest('a[class*="kvc-c-"], a.kvc-pill, a.kvc-fr, a.kvc-hl, a.kvc-q') : null;
@@ -1179,7 +1349,9 @@ var KVC = (function () {
 
     function setView(v) {
       view = v;
-      [hub, cardView, qrView].forEach(function (s) { s.hidden = s.getAttribute('data-view') !== v; });
+      if (v === 'nfc' && !nfcView) v = 'hub';
+      view = v;
+      [hub, cardView, qrView, nfcView].forEach(function (s) { if (s) s.hidden = s.getAttribute('data-view') !== v; });
       Object.keys(tabs).forEach(function (k) { tabs[k].classList.toggle('kvc-tab-on', k === v); tabs[k].setAttribute('aria-pressed', k === v ? 'true' : 'false'); });
     }
     themeBtn.addEventListener('click', function () {
@@ -1200,6 +1372,7 @@ var KVC = (function () {
       qrUrl: function () { return qrUrl; },
       profile: p,
       lang: lang,
+      nfc: !!nfcView,
       setView: setView,
       destroy: function () { cleanups.forEach(function (f) { f(); }); clearTimeout(toastT); }
     };

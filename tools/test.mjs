@@ -18,6 +18,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const EXPECTED = process.env.KVC_PUBLIC_URL || pkg.kvc.publicUrl;
+const EXPECTED_NFC = EXPECTED + (EXPECTED.includes('?') ? '&' : '?') + 'src=nfc';
 const shotsIdx = process.argv.indexOf('--shots');
 const SHOTS = shotsIdx > 0 ? process.argv[shotsIdx + 1] : '';
 const jsqrSrc = fs.readFileSync(path.join(ROOT, 'tools/vendor/jsQR.js'), 'utf8');
@@ -182,6 +183,83 @@ for (const [name, ctxOpts] of [
   ok(errors.length === 0, 'sin errores de consola' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await ctx.close();
 }
+// ── v2.1 · Herramientas NFC (lector NFC simulado: Web NFC no existe en el servidor de pruebas)
+console.log('\n▶ NFC (Android con Chrome)');
+{
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: 'es-CL',
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36' });
+  await ctx.addInitScript(() => {
+    window.__tag = null; window.__ops = [];
+    window.NDEFReader = function () { this.onreading = null; };
+    window.NDEFReader.prototype.write = function (msg) { window.__ops.push('write'); window.__tag = msg.records[0]; return Promise.resolve(); };
+    window.NDEFReader.prototype.makeReadOnly = function () { window.__ops.push('lock'); return Promise.resolve(); };
+    window.NDEFReader.prototype.scan = function () {
+      const self = this; window.__ops.push('scan');
+      setTimeout(() => {
+        const t = window.__tag; const enc = new TextEncoder();
+        const rec = !t ? { recordType: 'empty' } : { recordType: t.recordType, mediaType: t.mediaType, data: new DataView((t.data instanceof Uint8Array ? t.data : enc.encode(t.data)).buffer) };
+        self.onreading && self.onreading({ serialNumber: '04:aa', message: { records: [rec] } });
+      }, 50);
+      return Promise.resolve();
+    };
+  });
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+  await page.goto(base + '?nfc=1', { waitUntil: 'networkidle' });
+  await page.waitForSelector('.kvc-nfcview:not([hidden])');
+  ok(true, 'con ?nfc=1 abre en las herramientas NFC');
+  ok(await page.locator('.kvc-tab[data-v="nfc"]').isVisible(), 'pestaña NFC visible');
+  ok((await page.textContent('.kvc-nfc-status')).includes('puede grabar'), 'detecta que el teléfono puede grabar');
+  ok(/bytes · cabe en una etiqueta NTAG213/.test(await page.textContent('.kvc-nfc-size')), 'tamaño y etiqueta recomendada: ' + await page.textContent('.kvc-nfc-size'));
+  await page.click('.kvc-nfcview button:has-text("Grabar")');
+  await page.waitForTimeout(150);
+  const tag1 = await page.evaluate(() => window.__tag);
+  const EXPECTED_NFC_PAGE = EXPECTED_NFC;
+  ok(tag1 && tag1.recordType === 'url' && tag1.data === EXPECTED_NFC_PAGE, 'graba la URL del perfil con src=nfc → ' + (tag1 && tag1.data));
+  await page.click('.kvc-nfcview button:has-text("Verificar")');
+  await page.waitForTimeout(300);
+  ok((await page.locator('.kvc-nfc-log li').first().textContent()).includes('Verificada'), 'verifica leyendo la etiqueta');
+  await page.click('.kvc-nfc-opt[data-k="vcard"]');
+  await page.click('.kvc-nfcview button:has-text("Grabar")');
+  await page.waitForTimeout(150);
+  const tag2 = await page.evaluate(() => ({ t: window.__tag.recordType, m: window.__tag.mediaType, d: new TextDecoder().decode(window.__tag.data) }));
+  ok(tag2.t === 'mime' && tag2.m === 'text/vcard' && tag2.d.includes('FN:Bryan Valdes Ch.') && tag2.d.includes('TEL;TYPE=CELL:+56987161097'), 'graba el contacto (vCard) como registro MIME');
+  await page.click('.kvc-nfcview button:has-text("Bloquear")');
+  ok((await page.evaluate(() => window.__ops.filter((o) => o === 'lock').length)) === 0, 'bloquear pide un segundo toque');
+  await page.click('.kvc-nfcview .kvc-nfc-lock');
+  await page.waitForTimeout(150);
+  ok((await page.evaluate(() => window.__ops.filter((o) => o === 'lock').length)) === 1, 'bloquea con el segundo toque');
+  await page.click('.kvc-nfcview button:has-text("Borrar")');
+  await page.waitForTimeout(150);
+  ok((await page.evaluate(() => window.__tag.recordType)) === 'empty', 'borra la etiqueta');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'nfc-android.png'), fullPage: true });
+  ok(errs.length === 0, 'sin errores' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+}
+console.log('\n▶ NFC (iPhone y computador)');
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, locale: 'es-CL',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
+  const page = await ctx.newPage();
+  await page.goto(base + '?nfc=1', { waitUntil: 'networkidle' });
+  await page.waitForSelector('.kvc-nfcview:not([hidden])');
+  ok((await page.textContent('.kvc-nfc-guide')).includes('NFC Tools'), 'iPhone: guía con la app NFC Tools');
+  ok((await page.locator('.kvc-nfcview button:has-text("Grabar")').count()) === 0, 'iPhone: no ofrece grabar desde Safari');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'nfc-iphone.png'), fullPage: true });
+  await ctx.close();
+  const c2 = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'es-CL' });
+  const p2 = await c2.newPage();
+  await p2.goto(base + '?nfc=1', { waitUntil: 'networkidle' });
+  await p2.waitForSelector('.kvc-nfc-qr svg');
+  ok(true, 'computador: QR para abrir las herramientas en el Android');
+  await c2.close();
+  const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-CL' });
+  const p3 = await c3.newPage();
+  await p3.goto(base, { waitUntil: 'networkidle' });
+  ok((await p3.locator('.kvc-tab[data-v="nfc"]').count()) === 0, 'quien escanea la tarjeta no ve las herramientas NFC');
+  await c3.close();
+}
+
 await browser.close();
 server.close();
 console.log(fails ? `\n✖ ${fails} fallos` : '\n✔ todo correcto');

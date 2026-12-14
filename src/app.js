@@ -53,6 +53,7 @@ const TABS = [
   { id: 'prospectos', label: 'Prospectos' },
   { id: 'medicion', label: 'Medición' },
   { id: 'equipo', label: 'Equipo' },
+  { id: 'nfc', label: 'NFC' },
 ];
 
 /* ── Marca de la empresa (shell.brands) → tarjeta ──────────────────────
@@ -180,7 +181,7 @@ function summarize(visits, leads, days, now, member) {
   const ls = (leads || []).filter((l) => inRange(l.createdAt) && ((l.data || {}).source || '') !== 'vista previa');
   const clicks = {};
   CHANNELS.forEach(([k]) => { clicks[k] = 0; });
-  let opens = 0, saved = 0, shared = 0, qr = 0, mobile = 0, en = 0, touched = 0;
+  let opens = 0, saved = 0, shared = 0, qr = 0, mobile = 0, en = 0, touched = 0, nfc = 0;
   const refs = {};
   vs.forEach((v) => {
     const d = v.d || {};
@@ -188,6 +189,7 @@ function summarize(visits, leads, days, now, member) {
       opens++;
       if (d.mobile === '1') mobile++;
       if (d.lang === 'en') en++;
+      if (d.src === 'nfc') nfc++;
       const r = d.ref ? String(d.ref).replace(/^www\./, '') : 'Directo o QR';
       refs[r] = (refs[r] || 0) + 1;
     }
@@ -208,7 +210,7 @@ function summarize(visits, leads, days, now, member) {
   return {
     opens, totalClicks, clicks, saved, shared, qr, leads: ls.length,
     conversion: opens ? Math.min(100, Math.round((ls.length / opens) * 1000) / 10) : 0,
-    mobile, en, refs, daily, touched,
+    mobile, en, refs, daily, touched, nfc,
   };
 }
 
@@ -1185,7 +1187,8 @@ export default function mount(shell) {
             h('text', { x: 0, y: H + 14, className: 'kvcx-axis-t' }, st.daily[0] ? st.daily[0].day.slice(5) : ''),
             h('text', { x: W, y: H + 14, textAnchor: 'end', className: 'kvcx-axis-t' }, st.daily.length ? st.daily[st.daily.length - 1].day.slice(5) : ''),
             h('text', { x: 4, y: 12, className: 'kvcx-axis-t' }, 'máx. ' + maxD)))),
-      h('div', { className: 'kvcx-kpis kvcx-kpis-3' },
+      h('div', { className: 'kvcx-kpis' },
+        kpi('Por NFC', st.nfc, st.opens ? pct(st.nfc, st.opens) + '% de las aperturas' : 'toques con la tarjeta NFC'),
         kpi('En inglés', st.opens ? pct(st.en, st.opens) + '%' : '—', st.en + ' aperturas'),
         kpi('Compartida', st.shared, 'veces desde la tarjeta'),
         kpi('QR descargado', st.qr, 'PNG desde la tarjeta')),
@@ -1193,6 +1196,67 @@ export default function mount(shell) {
         h('h4', null, 'De dónde llegan'),
         h('ul', { className: 'kvcx-refs' }, refs.map((r) => h('li', { key: r }, h('span', null, r), h('strong', null, String(st.refs[r])))))) : null,
       h('p', { className: 'kvcx-help' }, 'Una apertura cuenta una vez por visita. «Directo o QR» incluye los escaneos y los enlaces abiertos desde WhatsApp, que no informan su origen.'));
+  }
+
+  /* ── NFC (v2.1) ──
+     Lo que hacen Wave Connect, Spreadly o Knowee, sin salir de KIMOS: la
+     página de perfil ya es la tarjeta publicada; aquí se prepara la tarjeta
+     NFC física (qué grabar y desde dónde) y el QR de respaldo. */
+  function NfcPane({ m }) {
+    const [who, setWho] = useState('');
+    const qrRef = useRef(null);
+    const mem = who ? m.team.find((x) => x.key === who) : null;
+    const base = mem ? memberUrl(mem.key) : qrTarget();
+    const add = (u, q) => u + (u.indexOf('?') >= 0 ? '&' : '?') + q;
+    const writeUrl = base ? add(base, 'src=nfc') : '';
+    const toolsUrl = base ? add(base, 'nfc=1') : '';
+    useEffect(() => {
+      if (!qrRef.current || !toolsUrl) return;
+      try { qrRef.current.replaceChildren(KVC.qrSvg(toolsUrl, { dark: m.profile.theme.ink })); } catch (e) { qrRef.current.textContent = toolsUrl; }
+    }, [toolsUrl]);
+    const copy = (t, ok) => { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => shell.notify({ level: 'success', text: ok })); };
+    const prof = mem ? memberProfile(mem) : m.profile;
+    const vcf = KVC.vcardLite(prof);
+    const vcfBytes = new TextEncoder().encode(vcf).length + 17;
+    return h('div', { className: 'kvcx-pane' },
+      h('div', { className: 'kvcx-preset' },
+        h('div', null,
+          h('strong', null, 'Tarjeta NFC física'),
+          h('small', null, 'Tu página de perfil ya existe: es tu tarjeta publicada, con foto, WhatsApp, LinkedIn, Instagram, guardar contacto y QR de respaldo. Graba su enlace en una tarjeta, llavero o sticker NFC y basta acercarla a un teléfono para abrirla.'))),
+      !m.published ? h('p', { className: 'kvcx-warn' }, 'Publica la tarjeta primero: la etiqueta NFC abre tu página publicada.') : null,
+      m.team.length ? h('label', { className: 'kvcx-field' }, h('span', { className: 'kvcx-label' }, 'Tarjeta de'),
+        h('select', { className: 'kvcx-input kvcx-select', value: who, onChange: (e) => setWho(e.target.value) },
+          h('option', { value: '' }, m.profile.name + ' (principal)'),
+          m.team.filter((x) => x.on).map((x) => h('option', { key: x.key, value: x.key }, x.profile.name || x.key)))) : null,
+      h('ol', { className: 'kvcx-nfc-steps' },
+        h('li', null, h('strong', null, 'Consigue la etiqueta. '), 'NTAG215 o NTAG216: tarjeta PVC, llavero o sticker. Una tarjeta metálica necesita antena «on-metal».'),
+        h('li', null, h('strong', null, 'Abre las herramientas NFC en tu Android. '), 'Escanea este QR con el teléfono (Chrome) y elige qué grabar: tu perfil, tu contacto sin internet o WhatsApp directo.'),
+        h('li', null, h('strong', null, 'Graba, verifica y bloquea. '), 'Verificar lee la etiqueta y confirma que abre tu tarjeta. Bloquear es permanente: hazlo al final.'),
+        h('li', null, h('strong', null, '¿iPhone? '), 'Safari no graba NFC: usa la app gratuita NFC Tools y pega el enlace de abajo (Escribir → Añadir un registro → URL).')),
+      toolsUrl ? h('div', { className: 'kvcx-qr' },
+        h('div', { className: 'kvcx-qr-img', ref: qrRef }),
+        h('div', { className: 'kvcx-qr-meta' },
+          h('span', { className: 'kvcx-label' }, 'Herramientas NFC (abrir en Android)'),
+          h('code', { className: 'kvcx-url' }, toolsUrl),
+          h('div', { className: 'kvcx-row kvcx-wrap' },
+            h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(toolsUrl, 'Enlace copiado') }, 'Copiar'),
+            h('a', { className: 'kvcx-btn', href: toolsUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir')))) : h('p', { className: 'kvcx-warn' }, 'Abre la app como documento para tener enlaces.'),
+      writeUrl ? h('div', { className: 'kvcx-qr-meta' },
+        h('span', { className: 'kvcx-label' }, 'Enlace que se graba en la etiqueta'),
+        h('code', { className: 'kvcx-url' }, writeUrl),
+        h('div', { className: 'kvcx-row kvcx-wrap' },
+          h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(writeUrl, 'Enlace para NFC copiado') }, 'Copiar enlace (para NFC Tools)'),
+          h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => copy(vcf, 'Contacto copiado') }, 'Copiar contacto (vCard, ' + vcfBytes + ' bytes)')),
+        h('small', { className: 'kvcx-help' }, 'Lleva «src=nfc»: en Medición verás cuántas veces abrieron tu tarjeta acercando el teléfono a la etiqueta.')) : null,
+      h('div', { className: 'kvcx-compare' },
+        h('strong', null, 'Lo que ya tienes, como en Wave Connect, Spreadly o Knowee'),
+        h('ul', null,
+          h('li', null, '✔ Página de perfil con foto, WhatsApp, LinkedIn, Instagram, web y correo'),
+          h('li', null, '✔ Botón para guardar tu contacto en la agenda (.vcf con foto)'),
+          h('li', null, '✔ Código QR de respaldo y QR que funciona sin internet'),
+          h('li', null, '✔ Tarjeta NFC: grabar, verificar, borrar y bloquear desde Android'),
+          h('li', null, '✔ Formulario de prospectos, medición y tarjetas para todo el equipo'),
+          h('li', null, m.profile.walletGoogle || m.profile.walletApple ? '✔ Pase en Google Wallet y Apple Wallet' : '○ Pase en Google Wallet y Apple Wallet: falta firmarlo (pestaña Publicar)'))));
   }
 
   function Component() {
@@ -1266,6 +1330,7 @@ export default function mount(shell) {
       prospectos: h(LeadsPane, { l: st.leads, m }),
       medicion: h(StatsPane, { l: st.leads, m }),
       equipo: h(TeamPane, { m, dir: st.directory }),
+      nfc: h(NfcPane, { m }),
     }[u.tab];
 
     return h('div', { className: 'kimos-vcard' },
