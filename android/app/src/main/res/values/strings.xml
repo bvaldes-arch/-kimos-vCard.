@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KIMOS vCard</string>
+    <string name="tile_label">Compartir tarjeta</string>
+    <string name="hce_description">Tarjeta de contacto KIMOS vCard</string>
+    <string name="widget_description">Tu código QR de contacto, a un vistazo</string>
+</resources>

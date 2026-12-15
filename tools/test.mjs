@@ -233,7 +233,30 @@ console.log('\n▶ NFC (Android con Chrome)');
   await page.waitForTimeout(150);
   ok((await page.evaluate(() => window.__tag.recordType)) === 'empty', 'borra la etiqueta');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'nfc-android.png'), fullPage: true });
+  ok((await page.getAttribute('.kvc-nfc-more a[download]', 'href')) === 'app/KIMOS-vCard.apk', 'enlace a la app Android (APK)');
+  ok((await page.getAttribute('.kvc-nfc-more a[href^="kimosvcard://"]', 'href')).includes('url=' + encodeURIComponent(EXPECTED)), 'botón «Configurar la app» con el enlace de la tarjeta');
   ok(errs.length === 0, 'sin errores' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+}
+console.log('\n▶ Fondo de pantalla con QR');
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-CL', acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.click('.kvc-tab[data-v="qr"]');
+  for (const [dev, W, H] of [['iPhone', 1179, 2556], ['Android', 1080, 2400]]) {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.kvc-lock button:has-text("' + dev + '")')]);
+    const data = 'data:image/png;base64,' + fs.readFileSync(await dl.path()).toString('base64');
+    const r = await page.evaluate(async ([src, url]) => {
+      const jsQR = new Function(src + '; return jsQR;')();
+      const img = new Image(); await new Promise((ok) => { img.onload = ok; img.src = url; });
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const k = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      return { w: img.width, h: img.height, qr: k ? k.data : null };
+    }, [jsqrSrc, data]);
+    ok(r.w === W && r.h === H && r.qr === EXPECTED, `fondo ${dev} ${r.w}×${r.h}, su QR abre ${r.qr}`);
+    if (SHOTS) fs.copyFileSync(await dl.path(), path.join(SHOTS, 'fondo-' + dev + '.png'));
+  }
   await ctx.close();
 }
 console.log('\n▶ NFC (iPhone y computador)');

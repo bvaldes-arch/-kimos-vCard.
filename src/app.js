@@ -15,6 +15,8 @@
 // Mantener en sincronía con manifest.json (y con el catálogo raíz).
 const APP_VERSION = '1.0.0';
 const APP_ID = 'kimos-vcard';
+// App Android (android/ en el repo kimos-vcard), publicada junto a la tarjeta autónoma.
+const ANDROID_APK = '/*@@APK@@*/';
 
 // Estilos de la app, también inyectados desde JS con su versión: KIMOS no
 // recarga la página al actualizar una app y dejaba la hoja anterior.
@@ -1248,6 +1250,24 @@ export default function mount(shell) {
           h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(writeUrl, 'Enlace para NFC copiado') }, 'Copiar enlace (para NFC Tools)'),
           h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => copy(vcf, 'Contacto copiado') }, 'Copiar contacto (vCard, ' + vcfBytes + ' bytes)')),
         h('small', { className: 'kvcx-help' }, 'Lleva «src=nfc»: en Medición verás cuántas veces abrieron tu tarjeta acercando el teléfono a la etiqueta.')) : null,
+      h('div', { className: 'kvcx-share' },
+        h('div', null,
+          h('strong', null, 'Tu QR en la pantalla de bloqueo'),
+          h('small', null, 'Para quien tenga el NFC apagado o un teléfono sin NFC: descarga el fondo y ponlo como pantalla de bloqueo desde la galería.')),
+        h('div', { className: 'kvcx-row kvcx-wrap' },
+          ['iphone', 'android'].map((d) => h('button', { key: d, type: 'button', className: 'kvcx-btn', onClick: () => {
+            KVC.lockscreenImage(prof, { device: d, qrUrl: base || qrTarget(), resolve: resolveAsset })
+              .then((b) => KVC.download('Fondo_QR_' + d + '_' + KVC.slug(prof.name) + '.png', b))
+              .catch(() => shell.notify({ level: 'error', text: 'No se pudo generar el fondo' }));
+          } }, d === 'iphone' ? 'Fondo para iPhone' : 'Fondo para Android')))),
+      h('div', { className: 'kvcx-share' },
+        h('div', null,
+          h('strong', null, 'App KIMOS vCard para Android'),
+          h('small', null, 'Compartir acercando tu teléfono al de la otra persona (el tuyo actúa como etiqueta), grabar y bloquear etiquetas, widget de inicio con tu QR, fondo de bloqueo y botón en Ajustes rápidos. Reemplaza a NFC Tools y a los emuladores de etiquetas.')),
+        h('div', { className: 'kvcx-row kvcx-wrap' },
+          h('a', { className: 'kvcx-btn kvcx-btn-primary', href: ANDROID_APK, target: '_blank', rel: 'noopener noreferrer' }, 'Descargar la app (APK)'),
+          h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(ANDROID_APK, 'Enlace de la app copiado') }, 'Copiar enlace')),
+        h('small', { className: 'kvcx-help' }, 'Ábrelo en el Android y permite «instalar apps de origen desconocido» para el navegador. Luego, en la tarjeta (con ?nfc=1), toca «Configurar la app con esta tarjeta».')),
       h('div', { className: 'kvcx-compare' },
         h('strong', null, 'Lo que ya tienes, como en Wave Connect, Spreadly o Knowee'),
         h('ul', null,

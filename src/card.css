@@ -465,3 +465,10 @@
 .kvc .kvc-nfc-log li.kvc-nfc-err strong { color: var(--kvc-map); }
 .kvc .kvc-nfc-log li.kvc-nfc-warn strong { color: #B45309; }
 .kvc .kvc-nfc-tip { margin: 14px 0 0; font-size: 11px; color: var(--kvc-faint); }
+/* ── v2.2: fondo de bloqueo, sticker y app Android ── */
+.kvc .kvc-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.kvc .kvc-lock > span { width: 100%; font-size: 12px; font-weight: 700; color: var(--kvc-text-2); }
+.kvc .kvc-lock .kvc-btn-s { padding: 8px 14px; }
+.kvc .kvc-nfc-more { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; text-align: left; background: var(--kvc-tile); border: 1px solid var(--kvc-line); }
+.kvc .kvc-nfc-more strong { font-size: 13px; color: var(--kvc-text); }
+.kvc .kvc-nfc-more p { margin: 0 0 6px; font-size: 12.5px; color: var(--kvc-text-2); }

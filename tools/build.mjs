@@ -65,7 +65,7 @@ fs.mkdirSync(path.join(APP, 'dist'), { recursive: true });
 fs.mkdirSync(path.join(APP, 'assets'), { recursive: true });
 
 // v1.3: el bundle ya NO lleva el núcleo dentro; lo carga de assets/kvc-core.js.
-let app = read('app.js').replace("/*@@APPCSS@@*/ ''", () => JSON.stringify(read('app.css')));
+let app = read('app.js').replace("/*@@APPCSS@@*/ ''", () => JSON.stringify(read('app.css'))).replace("'/*@@APK@@*/'", () => JSON.stringify((process.env.KVC_PUBLIC_URL || pkg.kvc.publicUrl) + 'app/KIMOS-vCard.apk'));
 if (/@@\w+@@/.test(app)) throw new Error('Quedó un marcador sin reemplazar en la app');
 app = app.replace(/const APP_VERSION = '[^']*';/, `const APP_VERSION = '${VERSION}';`);
 fs.writeFileSync(path.join(APP, 'dist', 'index.js'), app);
@@ -75,7 +75,10 @@ fs.writeFileSync(path.join(APP, 'assets', 'kvc-core.js'), core);
 const IMAGES = ['photo.jpg', 'logo-full.png', 'logo-mark.png', 'logo-word.png'];
 for (const f of IMAGES) fs.copyFileSync(path.join(SRC, 'img', f), path.join(APP, 'assets', f));
 
-const cardHtml = read('card.html').replace('/*@@VERSION@@*/', VERSION);
+// App Android (android/): el APK se publica junto a la tarjeta autónoma.
+const APK_SRC = path.join(ROOT, 'android/app/build/outputs/apk/release/app-release.apk');
+const APK_URL = PAGES_URL + 'app/KIMOS-vCard.apk';
+const cardHtml = read('card.html').replace('/*@@VERSION@@*/', VERSION).replace('/*@@APK@@*/', APK_URL);
 fs.writeFileSync(path.join(APP, 'assets', 'card.html'), cardHtml);
 
 const manifest = JSON.parse(read('manifest.json'));
@@ -98,6 +101,7 @@ const html = KVC.standaloneHtml(profile, core, {
   touchIcon: 'photo.jpg',
   manifest: 'manifest.webmanifest',
   configUrl: 'kvc-config.json',
+  androidApp: 'app/KIMOS-vCard.apk',
   leadEndpoint: GATEWAY.length > 1 ? GATEWAY + 'lead' : '',
   statsEndpoint: GATEWAY.length > 1 ? GATEWAY + 'visita' : '',
 });
@@ -118,6 +122,10 @@ fs.writeFileSync(path.join(DOCS, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(DOCS, 'index.html'), html);
 fs.writeFileSync(path.join(DOCS, '.nojekyll'), '');
+if (fs.existsSync(APK_SRC)) {
+  fs.mkdirSync(path.join(DOCS, 'app'), { recursive: true });
+  fs.copyFileSync(APK_SRC, path.join(DOCS, 'app', 'KIMOS-vCard.apk'));
+}
 fs.writeFileSync(path.join(DOCS, 'contacto.vcf'), KVC.vcard(profile, fs.readFileSync(path.join(SRC, 'img', 'photo.jpg')).toString('base64')));
 
 console.log(`✔ kimos-vcard ${VERSION}`);

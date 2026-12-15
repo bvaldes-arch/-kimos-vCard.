@@ -243,6 +243,13 @@ var KVC = (function () {
    ['Para grabar, abre esta página en un teléfono Android con Chrome. Escanea:', 'To write, open this page on an Android phone with Chrome. Scan:'],
    ['Etiquetas recomendadas: NTAG215 o NTAG216 (tarjeta PVC, llavero o sticker). Las tarjetas metálicas necesitan antena «on-metal».', 'Recommended tags: NTAG215 or NTAG216 (PVC card, key fob or sticker). Metal cards need an on-metal antenna.']
   ].forEach(function (x) { EN[x[0]] = x[1]; });
+  [['Fondo de pantalla con tu QR', 'Lock screen wallpaper with your QR'], ['Fondo listo: ponlo como pantalla de bloqueo desde la galería.', 'Wallpaper ready: set it as your lock screen from your photos.'],
+   ['Sticker en la carcasa', 'Sticker on your phone case'],
+   ['Pega un sticker NTAG213/215 por fuera de la funda, en la parte de abajo: la antena NFC del teléfono suele estar al centro, así tu teléfono no lo lee a cada rato y quien acerque el suyo (Android o iPhone) abre tu tarjeta sin instalar nada.', 'Stick an NTAG213/215 sticker on the outside of your case, near the bottom: the phone NFC antenna is usually in the middle, so your own phone will not keep reading it, and anyone who taps theirs (Android or iPhone) opens your card without installing anything.'],
+   ['App KIMOS vCard para Android', 'KIMOS vCard app for Android'],
+   ['Comparte acercando tu teléfono al de la otra persona, graba etiquetas, y pon tu QR en un widget o en la pantalla de bloqueo. Reemplaza a NFC Tools y a los emuladores de etiquetas.', 'Share by tapping your phone to theirs, write tags, and put your QR on a widget or the lock screen. Replaces NFC Tools and tag emulators.'],
+   ['Descargar la app (APK)', 'Download the app (APK)'], ['Configurar la app con esta tarjeta', 'Set up the app with this card']
+  ].forEach(function (x) { EN[x[0]] = x[1]; });
   function tr(lang, s) { return lang === 'en' && EN[s] ? EN[s] : s; }
   function pickLang(opts) {
     if (opts && (opts.lang === 'es' || opts.lang === 'en')) return opts.lang;
@@ -739,6 +746,12 @@ var KVC = (function () {
         return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(b); });
       }).catch(function () { return ''; });
     }
+    function lockPng(device) {
+      track('qr');
+      lockscreenImage(profile, { device: device, qrUrl: baseQr, resolve: opts.resolve, lang: lang })
+        .then(function (b) { download('Fondo_QR_' + device + '_' + slug(p.name) + '.png', b); toast(_('Fondo listo: ponlo como pantalla de bloqueo desde la galería.')); })
+        .catch(function () { toast(_('No se pudo generar el PNG')); });
+    }
     function onQrPng() {
       track('qr');
       logoData().then(function (logo) { return qrPng(qrUrl, { dark: p.theme.ink, logo: logo, px: 1400 }); })
@@ -1168,6 +1181,10 @@ var KVC = (function () {
           urlMsg,
           h('small', { text: _('Puedes personalizar el enlace a tu propio dominio si lo requieres. Solo se aceptan direcciones https:// públicas.') })),
         nfcBox(),
+        h('div', { class: 'kvc-lock' },
+          h('span', { text: _('Fondo de pantalla con tu QR') }),
+          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { lockPng('iphone'); } } }, icon('smartphone'), h('span', { text: 'iPhone' })),
+          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { lockPng('android'); } } }, icon('smartphone'), h('span', { text: 'Android' }))),
         h('div', { class: 'kvc-qr-actions' },
           h('button', { type: 'button', class: 'kvc-btn-s kvc-btn-s-primary', on: { click: onQrPng } }, icon('download'), h('span', { text: _('Descargar PNG HD') })),
           h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(qrUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar Enlace') })))));
@@ -1316,6 +1333,15 @@ var KVC = (function () {
           h('div', { class: 'kvc-field' }, h('label', null, h('span', { text: _('Qué grabar') })), opts2, sizeEl),
           h('div', { class: 'kvc-nfc-actions' }, canNfc ? [bWrite, bVerify, bErase, bLock] : null, copyLink),
           nfcLog,
+          h('div', { class: 'kvc-nfc-more' },
+            h('strong', { text: _('Sticker en la carcasa') }),
+            h('p', { text: _('Pega un sticker NTAG213/215 por fuera de la funda, en la parte de abajo: la antena NFC del teléfono suele estar al centro, así tu teléfono no lo lee a cada rato y quien acerque el suyo (Android o iPhone) abre tu tarjeta sin instalar nada.') }),
+            opts.androidApp ? h('strong', { text: _('App KIMOS vCard para Android') }) : null,
+            opts.androidApp ? h('p', { text: _('Comparte acercando tu teléfono al de la otra persona, graba etiquetas, y pon tu QR en un widget o en la pantalla de bloqueo. Reemplaza a NFC Tools y a los emuladores de etiquetas.') }) : null,
+            opts.androidApp ? h('div', { class: 'kvc-nfc-actions' },
+              a(opts.androidApp, 'kvc-btn-s kvc-btn-s-primary', { download: '' }, [icon('download'), h('span', { text: _('Descargar la app (APK)') })]),
+              a('kimosvcard://config?' + ['url=' + encodeURIComponent(baseQr.replace(/([?&])(nfc|src)=[^&]*&?/g, '$1').replace(/[?&]$/, '')), 'name=' + encodeURIComponent(p.name), 'title=' + encodeURIComponent(p.title), 'company=' + encodeURIComponent(p.company), 'phone=' + encodeURIComponent(p.phone), 'email=' + encodeURIComponent(p.email), 'website=' + encodeURIComponent(p.website)].join('&'),
+                'kvc-btn-s', null, [icon('smartphone'), h('span', { text: _('Configurar la app con esta tarjeta') })])) : null),
           h('p', { class: 'kvc-nfc-tip', text: _('Etiquetas recomendadas: NTAG215 o NTAG216 (tarjeta PVC, llavero o sticker). Las tarjetas metálicas necesitan antena «on-metal».') })));
       paintSel();
     }
@@ -1468,6 +1494,44 @@ var KVC = (function () {
       return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('PNG')); }, 'image/png'); });
     });
   }
+  /* Fondo de pantalla de bloqueo (v2.2): el QR en la franja central, lejos del
+     reloj (arriba) y de la linterna/cámara (abajo). Tamaños de iPhone y Android. */
+  var SCREENS = { iphone: [1179, 2556], android: [1080, 2400] };
+  function lockscreenImage(profile, o) {
+    o = o || {};
+    var p = localize(normalize(profile), o.lang || 'es');
+    var sz = SCREENS[o.device] || SCREENS.iphone, W = sz[0], H = sz[1];
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    var F = '"Plus Jakarta Sans", Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, p.theme.ink); bg.addColorStop(0.55, p.theme.primary); bg.addColorStop(1, p.theme.accent);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.save(); g.globalAlpha = 0.14; g.strokeStyle = '#FFFFFF'; g.lineWidth = 2;
+    for (var i = 0; i < 16; i++) { g.beginPath(); var x = -200 + i * 90; g.moveTo(x, H * 0.62); g.bezierCurveTo(x + 260, H * 0.72, x - 120, H * 0.86, x + 180, H + 20); g.stroke(); }
+    g.restore();
+    var qs = Math.round(W * 0.58), qx = (W - qs) / 2, qy = Math.round(H * 0.40), pad = Math.round(W * 0.05);
+    var qrSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(qrSvg(o.qrUrl || p.publicUrl || links(p).website, { dark: p.theme.ink })));
+    return Promise.all([loadImg(qrSrc), loadImg(resolveImg(p.photo, o.resolve))]).then(function (im) {
+      g.fillStyle = '#FFFFFF'; roundRect(g, qx - pad, qy - pad, qs + pad * 2, qs + pad * 2 + W * 0.17, W * 0.06); g.fill();
+      if (im[0]) g.drawImage(im[0], qx, qy, qs, qs);
+      g.textAlign = 'center';
+      g.fillStyle = p.theme.ink; g.font = '800 ' + Math.round(W * 0.052) + 'px ' + F;
+      fitText(g, p.name, W / 2, qy + qs + W * 0.085, qs + pad, Math.round(W * 0.052), '800', F);
+      g.fillStyle = p.theme.primary; g.font = '800 ' + Math.round(W * 0.032) + 'px ' + F;
+      fitText(g, (p.title || '').toUpperCase() + (p.company ? ' · ' + p.company : ''), W / 2, qy + qs + W * 0.135, qs + pad, Math.round(W * 0.032), '800', F);
+      g.fillStyle = '#FFFFFF'; g.font = '700 ' + Math.round(W * 0.042) + 'px ' + F;
+      g.fillText(o.lang === 'en' ? 'Scan to connect' : 'Escanea para conectar', W / 2, qy - pad - W * 0.05);
+      if (im[1]) {
+        var r = W * 0.075, cx = W / 2, cy = qy - pad - W * 0.16;
+        g.save(); g.beginPath(); g.arc(cx, cy, r + 6, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill(); g.restore();
+        g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+        var s2 = Math.max((r * 2) / im[1].naturalWidth, (r * 2) / im[1].naturalHeight);
+        g.drawImage(im[1], cx - im[1].naturalWidth * s2 / 2, cy - im[1].naturalHeight * s2 * 0.4, im[1].naturalWidth * s2, im[1].naturalHeight * s2); g.restore();
+      }
+      return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('PNG')); }, 'image/png'); });
+    });
+  }
   function roundRect(g, x, y, w, h2, r) {
     g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r);
     g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -1521,7 +1585,7 @@ var KVC = (function () {
       '<style>html,body{margin:0;padding:0;background:#F8FAFC}#kvc-root{min-height:100vh;display:flex;flex-direction:column}#kvc-root>.kvc{flex:1}</style>\n' +
       '</head>\n<body>\n<div id="kvc-root"></div>\n<script>\n' + String(coreSrc).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--') + '\n' +
       'KVC.injectCss();(function(){var P=' + json + ',O={qrUrl:' + JSON.stringify(extra.qrUrl || '') + '||undefined,' +
-        'leadEndpoint:' + JSON.stringify(extra.leadEndpoint || '') + ',statsEndpoint:' + JSON.stringify(extra.statsEndpoint || '') + ',source:"sitio propio"};' +
+        'leadEndpoint:' + JSON.stringify(extra.leadEndpoint || '') + ',statsEndpoint:' + JSON.stringify(extra.statsEndpoint || '') + ',source:"sitio propio",androidApp:' + JSON.stringify(extra.androidApp || '') + '};' +
         // kvc-config.json (opcional, junto al HTML): {"gateway":"…/api/public/app/{instancia}/submit/"}
         // conecta formulario y medición con la app sin regenerar la página.
         'function go(){KVC.mount(document.getElementById("kvc-root"),P,O);}' +
@@ -1544,6 +1608,7 @@ var KVC = (function () {
     walletApplePass: walletApplePass,
     walletGoogleObject: walletGoogleObject,
     shareImage: shareImage,
+    lockscreenImage: lockscreenImage,
     vcardLite: vcardLite,
     localize: localize,
     tr: tr,

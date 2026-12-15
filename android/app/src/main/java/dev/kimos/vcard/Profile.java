@@ -1,0 +1,83 @@
+package dev.kimos.vcard;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.nfc.NdefMessage;
+import android.nfc.NdefRecord;
+import java.nio.charset.StandardCharsets;
+
+/** Tu tarjeta: el enlace de tu página de perfil y los datos para el contacto sin internet. */
+public final class Profile {
+    public static final String DEFAULT_URL = "https://bvaldes-arch.github.io/-kimos-vCard./";
+    public String url, name, title, company, phone, email, website;
+    /** Qué se comparte por NFC: "card" (página de perfil), "vcard" (contacto) o "whatsapp". */
+    public String mode;
+
+    public static Profile load(Context c) {
+        SharedPreferences p = c.getSharedPreferences("perfil", Context.MODE_PRIVATE);
+        Profile r = new Profile();
+        r.url = p.getString("url", DEFAULT_URL);
+        r.name = p.getString("name", "Bryan Valdes Ch.");
+        r.title = p.getString("title", "CEO · Fundador");
+        r.company = p.getString("company", "FIGIT.ai");
+        r.phone = p.getString("phone", "+56 9 8716 1097");
+        r.email = p.getString("email", "bvaldes@figit.ai");
+        r.website = p.getString("website", "https://figit.ai");
+        r.mode = p.getString("mode", "card");
+        return r;
+    }
+
+    public void save(Context c) {
+        c.getSharedPreferences("perfil", Context.MODE_PRIVATE).edit()
+            .putString("url", url).putString("name", name).putString("title", title)
+            .putString("company", company).putString("phone", phone).putString("email", email)
+            .putString("website", website).putString("mode", mode).apply();
+    }
+
+    /** Enlace con la marca de origen: Medición cuenta aparte las aperturas por NFC. */
+    public String nfcUrl() { return withParam(url, "src=nfc"); }
+    public String qrUrl() { return url; }
+
+    static String withParam(String u, String q) {
+        if (u == null || u.isEmpty()) return u;
+        return u + (u.contains("?") ? "&" : "?") + q;
+    }
+
+    public String digits() { return phone == null ? "" : phone.replaceAll("[^0-9]", ""); }
+
+    public String whatsappUrl() {
+        String first = name == null ? "" : name.trim().split("\\s+")[0];
+        return "https://wa.me/" + digits() + "?text=" + Uri.encode("Hola " + first + ", te contacto desde tu tarjeta digital.");
+    }
+
+    static String esc(String v) { return v == null ? "" : v.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;"); }
+
+    /** vCard 3.0 compacta: cabe en una etiqueta NTAG215 y en un QR legible. */
+    public String vcard() {
+        String[] parts = name == null ? new String[0] : name.trim().split("\\s+", 2);
+        String first = parts.length > 0 ? parts[0] : "", last = parts.length > 1 ? parts[1] : "";
+        StringBuilder b = new StringBuilder("BEGIN:VCARD\nVERSION:3.0\n");
+        b.append("N:").append(esc(last)).append(';').append(esc(first)).append(";;;\n");
+        b.append("FN:").append(esc(name)).append('\n');
+        if (company != null && !company.isEmpty()) b.append("ORG:").append(esc(company)).append('\n');
+        if (title != null && !title.isEmpty()) b.append("TITLE:").append(esc(title)).append('\n');
+        if (phone != null && !phone.isEmpty()) b.append("TEL;TYPE=CELL:").append(phone.replaceAll("[^0-9+]", "")).append('\n');
+        if (email != null && !email.isEmpty()) b.append("EMAIL:").append(email).append('\n');
+        if (website != null && !website.isEmpty()) b.append("URL:").append(website).append('\n');
+        if (url != null && !url.isEmpty()) b.append("URL;TYPE=card:").append(url).append('\n');
+        return b.append("END:VCARD").toString();
+    }
+
+    public NdefMessage message(String which) {
+        if ("vcard".equals(which)) {
+            return new NdefMessage(NdefRecord.createMime("text/vcard", vcard().getBytes(StandardCharsets.UTF_8)));
+        }
+        String u = "whatsapp".equals(which) ? whatsappUrl() : nfcUrl();
+        return new NdefMessage(NdefRecord.createUri(u));
+    }
+
+    public String label(String which) {
+        return "vcard".equals(which) ? "tu contacto (sin internet)" : "whatsapp".equals(which) ? "WhatsApp directo" : "tu página de perfil";
+    }
+}
