@@ -33,6 +33,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -85,7 +86,16 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         profile = Profile.load(this);
         handleIntent(getIntent());
         getWindow().setStatusBarColor(Color.WHITE);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().setNavigationBarColor(Color.WHITE);
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        getWindow().getDecorView().setBackgroundColor(Color.WHITE);
+        // Android 11+: íconos oscuros (hora, batería, botones) sobre el fondo blanco.
+        if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+            int dark = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark, dark);
+        }
         render();
     }
 
@@ -340,6 +350,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         }
         root.addView(tabsBar);
         setContentView(root);
+        fitSystemBars(root, head, tabsBar);
 
         status = null; log = null;
         if (nfc == null) {
@@ -355,6 +366,33 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
             case "profile": renderProfile(); break;
             default: renderShare();
         }
+    }
+
+    /**
+     * Android 15 dibuja las apps de borde a borde: debajo de la barra de estado
+     * (hora, batería) y de los botones de navegación. Se reserva ese espacio:
+     * arriba en la cabecera, abajo en la barra de pestañas (o el teclado,
+     * si está abierto), y a los lados el recorte de la cámara en horizontal.
+     */
+    void fitSystemBars(View root, View head, View bottom) {
+        final int headTop = head.getPaddingTop(), headSide = head.getPaddingLeft();
+        final int barBottom = bottom.getPaddingBottom(), barSide = bottom.getPaddingLeft();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bot, left, right;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                top = bars.top; left = bars.left; right = bars.right;
+                bot = Math.max(bars.bottom, ime.bottom);
+            } else {
+                top = insets.getSystemWindowInsetTop(); bot = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
+            }
+            head.setPadding(headSide + left, headTop + top, headSide + right, head.getPaddingBottom());
+            bottom.setPadding(barSide + left, bottom.getPaddingTop(), barSide + right, barBottom + bot);
+            return insets;
+        });
+        root.requestApplyInsets();
     }
 
     TextView banner(String s, int color) {

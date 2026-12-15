@@ -52,3 +52,10 @@ archivo CC, archivo NDEF, lecturas por bloques) contra `Type4Tag`.
 
 `node tools/build.mjs` copia el APK a `docs/app/KIMOS-vCard.apk` para
 descargarlo desde la tarjeta publicada.
+
+## Versiones
+
+| Versión | Cambios |
+|---|---|
+| **1.0.1** | Corrige Android 15: la cabecera quedaba bajo la hora y la barra de estado, y las pestañas de abajo detrás de los botones del sistema. La app reserva esos espacios (y el del teclado) en todas las versiones. |
+| **1.0.0** | Compartir acercando teléfonos, grabar/verificar/leer/borrar/bloquear etiquetas, widget y fondo de bloqueo con el QR, Ajustes rápidos. |
