@@ -65,7 +65,7 @@ fs.mkdirSync(path.join(APP, 'dist'), { recursive: true });
 fs.mkdirSync(path.join(APP, 'assets'), { recursive: true });
 
 // v1.3: el bundle ya NO lleva el núcleo dentro; lo carga de assets/kvc-core.js.
-let app = read('app.js').replace("/*@@APPCSS@@*/ ''", () => JSON.stringify(read('app.css'))).replace("'/*@@APK@@*/'", () => JSON.stringify((process.env.KVC_PUBLIC_URL || pkg.kvc.publicUrl) + 'app/KIMOS-vCard.apk'));
+let app = read('app.js').replace("/*@@APPCSS@@*/ ''", () => JSON.stringify(read('app.css')));
 if (/@@\w+@@/.test(app)) throw new Error('Quedó un marcador sin reemplazar en la app');
 app = app.replace(/const APP_VERSION = '[^']*';/, `const APP_VERSION = '${VERSION}';`);
 fs.writeFileSync(path.join(APP, 'dist', 'index.js'), app);
@@ -74,16 +74,22 @@ fs.writeFileSync(path.join(APP, 'assets', 'kvc-core.js'), core);
 
 const IMAGES = ['photo.jpg', 'logo-full.png', 'logo-mark.png', 'logo-word.png'];
 for (const f of IMAGES) fs.copyFileSync(path.join(SRC, 'img', f), path.join(APP, 'assets', f));
+// App Android dentro del .kapp: cada usuario la descarga desde KIMOS.
+const APK_BUILT = path.join(ROOT, 'android/app/build/outputs/apk/release/app-release.apk');
+const APK_KEPT = path.join(ROOT, 'docs/app/KIMOS-vCard.apk');
+const apkSrc = fs.existsSync(APK_BUILT) ? APK_BUILT : APK_KEPT;
+if (!fs.existsSync(apkSrc)) throw new Error('Falta el APK: compila android/ (./gradlew assembleRelease)');
+fs.copyFileSync(apkSrc, path.join(APP, 'assets', 'KIMOS-vCard.apk'));
 
 // App Android (android/): el APK se publica junto a la tarjeta autónoma.
 const APK_SRC = path.join(ROOT, 'android/app/build/outputs/apk/release/app-release.apk');
 const APK_URL = PAGES_URL + 'app/KIMOS-vCard.apk';
-const cardHtml = read('card.html').replace('/*@@VERSION@@*/', VERSION).replace('/*@@APK@@*/', APK_URL);
+const cardHtml = read('card.html').replace('/*@@VERSION@@*/', VERSION);
 fs.writeFileSync(path.join(APP, 'assets', 'card.html'), cardHtml);
 
 const manifest = JSON.parse(read('manifest.json'));
 manifest.version = VERSION;
-manifest.assets = ['card.html', 'kvc-core.js', ...IMAGES];
+manifest.assets = ['card.html', 'kvc-core.js', ...IMAGES, 'KIMOS-vCard.apk'];
 fs.writeFileSync(path.join(APP, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 fs.writeFileSync(path.join(APP, 'README.md'), read('APP-README.md').replace(/\{\{VERSION\}\}/g, VERSION));
 

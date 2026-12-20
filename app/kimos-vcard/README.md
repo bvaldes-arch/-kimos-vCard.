@@ -1,6 +1,6 @@
 # KIMOS vCard (`kimos-vcard`)
 
-Versión actual: **2.2.0**
+Versión actual: **2.3.0**
 
 Tarjeta de contacto virtual con **código QR real**. Quien escanea abre la
 tarjeta digital —Hub de canales, Tarjeta 3D y Código QR— con **WhatsApp como
@@ -72,6 +72,7 @@ dist/index.css       estilos de la app (tokens del host)
 assets/card.html     página pública del QR
 assets/kvc-core.js   núcleo de la tarjeta (QR, vCard, interfaz)
 assets/*.jpg|png     foto y logos por defecto
+assets/KIMOS-vCard.apk  app Android (código en android/)
 ```
 
 Fuente y build: repositorio `kimos-vcard` (`node tools/build.mjs`).
@@ -80,6 +81,7 @@ Fuente y build: repositorio `kimos-vcard` (`node tools/build.mjs`).
 
 | Versión | Cambios |
 |---|---|
+| **2.3.0** | **Identidad por usuario en la app Android y APK dentro del .kapp.** La app (1.1.0) se vincula con la tarjeta de UNA persona en KIMOS —la principal o la de cualquier miembro del equipo— y toma sus datos de la ficha publicada (`/api/public/app/{instancia}/definition`); se mantiene al día sola y sus toques NFC y prospectos le llegan a esa persona. En la pestaña NFC, cada persona tiene su código de vinculación (su tarjeta con `?app=1`), que guía la instalación y abre la app ya identificada (`intent://…kimosvcard`, con descarga del APK si falta). El APK viaja en `assets/KIMOS-vCard.apk` y lo sirve KIMOS. |
 | **2.2.0** | **App KIMOS vCard para Android** (APK en `docs/app/`, código en `android/` del repo kimos-vcard): compartir acercando teléfonos (HCE Type 4 que apaga la lectura propia), grabar/verificar/leer/borrar/bloquear etiquetas, widget y fondo de bloqueo con el QR, Ajustes rápidos; se configura desde la tarjeta (`kimosvcard://config`). En la web: **fondo de pantalla de bloqueo con tu QR** (iPhone 1179×2556 y Android 1080×2400) en Código QR y en la pestaña NFC, guía del **sticker en la carcasa** y enlace a la app. |
 | **2.1.0** | «NFC», como NFC Tools. La tarjeta abierta con `?nfc=1` muestra **Herramientas NFC**: elegir qué grabar (página de perfil con `src=nfc`, contacto vCard sin internet o WhatsApp directo) con su tamaño en bytes y la etiqueta recomendada (NTAG213/215/216), **grabar, verificar** (lee la etiqueta y la compara), **borrar** y **bloquear** (doble toque; permanente). En Chrome para Android usa Web NFC; en iPhone guía paso a paso con la app NFC Tools; en computador, QR para abrirlas en el Android. Pestaña **NFC** en la app (por persona del equipo) y «Por NFC» en Medición. Quien escanea la tarjeta no ve estas herramientas. |
 | **2.0.2** | El botón del formulario dice siempre «Enviar mis datos» (también en la tarjeta alojada fuera de KIMOS). `kvc-config.json` junto al HTML conecta su formulario y su medición con la app sin regenerar la página. |

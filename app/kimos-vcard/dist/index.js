@@ -13,10 +13,10 @@
  */
 
 // Mantener en sincronía con manifest.json (y con el catálogo raíz).
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const APP_ID = 'kimos-vcard';
-// App Android (android/ en el repo kimos-vcard), publicada junto a la tarjeta autónoma.
-const ANDROID_APK = "https://bvaldes-arch.github.io/-kimos-vCard./app/KIMOS-vCard.apk";
+// App Android: viaja dentro del .kapp (assets/KIMOS-vCard.apk) y KIMOS la sirve.
+const ANDROID_APK_ASSET = 'KIMOS-vCard.apk';
 
 // Estilos de la app, también inyectados desde JS con su versión: KIMOS no
 // recarga la página al actualizar una app y dejaba la hoja anterior.
@@ -1260,14 +1260,7 @@ export default function mount(shell) {
               .then((b) => KVC.download('Fondo_QR_' + d + '_' + KVC.slug(prof.name) + '.png', b))
               .catch(() => shell.notify({ level: 'error', text: 'No se pudo generar el fondo' }));
           } }, d === 'iphone' ? 'Fondo para iPhone' : 'Fondo para Android')))),
-      h('div', { className: 'kvcx-share' },
-        h('div', null,
-          h('strong', null, 'App KIMOS vCard para Android'),
-          h('small', null, 'Compartir acercando tu teléfono al de la otra persona (el tuyo actúa como etiqueta), grabar y bloquear etiquetas, widget de inicio con tu QR, fondo de bloqueo y botón en Ajustes rápidos. Reemplaza a NFC Tools y a los emuladores de etiquetas.')),
-        h('div', { className: 'kvcx-row kvcx-wrap' },
-          h('a', { className: 'kvcx-btn kvcx-btn-primary', href: ANDROID_APK, target: '_blank', rel: 'noopener noreferrer' }, 'Descargar la app (APK)'),
-          h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(ANDROID_APK, 'Enlace de la app copiado') }, 'Copiar enlace')),
-        h('small', { className: 'kvcx-help' }, 'Ábrelo en el Android y permite «instalar apps de origen desconocido» para el navegador. Luego, en la tarjeta (con ?nfc=1), toca «Configurar la app con esta tarjeta».')),
+      h(PhoneSetup, { base, prof }),
       h('div', { className: 'kvcx-compare' },
         h('strong', null, 'Lo que ya tienes, como en Wave Connect, Spreadly o Knowee'),
         h('ul', null,
@@ -1277,6 +1270,36 @@ export default function mount(shell) {
           h('li', null, '✔ Tarjeta NFC: grabar, verificar, borrar y bloquear desde Android'),
           h('li', null, '✔ Formulario de prospectos, medición y tarjetas para todo el equipo'),
           h('li', null, m.profile.walletGoogle || m.profile.walletApple ? '✔ Pase en Google Wallet y Apple Wallet' : '○ Pase en Google Wallet y Apple Wallet: falta firmarlo (pestaña Publicar)'))));
+  }
+
+  /* «Tu tarjeta en tu teléfono» (v2.3): cada persona vincula la app Android
+     con SU tarjeta. El código lleva a su tarjeta con ?app=1, que guía la
+     instalación (APK servido por KIMOS desde este .kapp) y el vínculo. */
+  function PhoneSetup({ base, prof }) {
+    const ref = useRef(null);
+    const setup = base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'app=1' : '';
+    const apk = resolveAsset(ANDROID_APK_ASSET);
+    useEffect(() => {
+      if (!ref.current || !setup) return;
+      try { ref.current.replaceChildren(KVC.qrSvg(setup, { dark: prof.theme.ink })); } catch (e) { ref.current.textContent = setup; }
+    }, [setup]);
+    const copy = (t, ok) => { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => shell.notify({ level: 'success', text: ok })); };
+    return h('div', { className: 'kvcx-share' },
+      h('div', null,
+        h('strong', null, 'Tarjeta de ' + prof.name + ' en su teléfono'),
+        h('small', null, 'Con este código, ' + prof.name.split(' ')[0] + ' instala la app KIMOS vCard para Android y la deja identificada como su tarjeta: compartir acercando teléfonos, grabar etiquetas, widget y fondo de bloqueo con su QR. Sus toques NFC y prospectos le llegan a esa persona.')),
+      setup ? h('div', { className: 'kvcx-qr' },
+        h('div', { className: 'kvcx-qr-img', ref }),
+        h('div', { className: 'kvcx-qr-meta' },
+          h('ol', { className: 'kvcx-nfc-steps' },
+            h('li', null, 'Escanea el código con la cámara del Android.'),
+            h('li', null, 'Toca «Descargar la app (APK)» e instálala.'),
+            h('li', null, 'Toca «Abrir y vincular en la app».')),
+          h('div', { className: 'kvcx-row kvcx-wrap' },
+            h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(setup, 'Enlace de vinculación copiado') }, 'Copiar enlace'),
+            h('a', { className: 'kvcx-btn kvcx-btn-primary', href: apk, download: 'KIMOS-vCard.apk' }, 'Descargar la app (APK)')))) :
+        h('p', { className: 'kvcx-warn' }, 'Abre la app como documento y publica la tarjeta para tener el código de vinculación.'),
+      h('small', { className: 'kvcx-help' }, 'En iPhone no hay app: el mismo enlace muestra cómo agregar la tarjeta al inicio y poner el QR como fondo.'));
   }
 
   function Component() {

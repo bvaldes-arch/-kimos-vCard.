@@ -8,7 +8,7 @@ etiquetas para compartir la tarjeta digital de KIMOS vCard.
 | **Compartir** | El teléfono se presenta como una etiqueta NFC Forum Type 4 con tu tarjeta (HCE). Mientras la pantalla está abierta, **apaga su propia lectura NFC**, para que los dos teléfonos no intenten leer a la vez, que es por lo que fallan los emuladores genéricos. Android 15+: `setDiscoveryTechnology(READER_DISABLE, LISTEN_KEEP)`; Android 7–14: modo lector sin tecnologías. Elige qué se comparte: tu perfil (con `src=nfc`), tu contacto (vCard, sin internet) o WhatsApp. El QR queda en la misma pantalla de respaldo. |
 | **Etiquetas** | Grabar, verificar, leer, borrar y bloquear tarjetas, llaveros y stickers NFC (NTAG213/215/216), con el tamaño en bytes y la etiqueta recomendada. |
 | **Pantalla** | Fondo de pantalla de bloqueo con tu QR (en un toque) y widget de inicio con tu QR. |
-| **Perfil** | Enlace de tu tarjeta y datos para el contacto sin internet. También se configura desde la tarjeta web: `kimosvcard://config?url=…&name=…`. |
+| **Perfil** | **Vincular con KIMOS**: la app queda identificada como la persona de esa tarjeta (principal o del equipo) y sus datos se actualizan solos. También se configura desde la tarjeta: `kimosvcard://config?card=…` (KIMOS) o `?url=…&name=…` (tarjeta autónoma). |
 
 Además: botón «Compartir tarjeta» en Ajustes rápidos.
 
@@ -57,5 +57,6 @@ descargarlo desde la tarjeta publicada.
 
 | Versión | Cambios |
 |---|---|
+| **1.1.0** | Identidad por usuario: se vincula con la tarjeta de una persona en KIMOS (`kimosvcard://config?card=…` o pegando el enlace en Perfil), descarga su ficha publicada y se actualiza sola (cada hora como máximo). Permiso `INTERNET` solo para eso. Prueba en `tools/test-kimoslink.sh`. |
 | **1.0.1** | Corrige Android 15: la cabecera quedaba bajo la hora y la barra de estado, y las pestañas de abajo detrás de los botones del sistema. La app reserva esos espacios (y el del teclado) en todas las versiones. |
 | **1.0.0** | Compartir acercando teléfonos, grabar/verificar/leer/borrar/bloquear etiquetas, widget y fondo de bloqueo con el QR, Ajustes rápidos. |

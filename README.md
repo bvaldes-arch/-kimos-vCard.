@@ -14,7 +14,7 @@ empresa, la app asume su identidad desde el registro de marcas de KIMOS
 
 | Archivo | Qué es |
 |---|---|
-| [`kimos-vcard-2.2.0.kapp`](kimos-vcard-2.2.0.kapp) | La app para KIMOS: Tienda → *Instalar desde archivo* (superadmin). |
+| [`kimos-vcard-2.3.0.kapp`](kimos-vcard-2.3.0.kapp) | La app para KIMOS: Tienda → *Instalar desde archivo* (superadmin). |
 | [`docs/index.html`](docs/index.html) | La tarjeta pública autónoma (lo que se abre al escanear). Publicada con GitHub Pages. |
 | [`docs/Bryan_Valdes_FIGIT_Tarjeta_Digital.pdf`](docs/Bryan_Valdes_FIGIT_Tarjeta_Digital.pdf) | PDF interactivo: QR protagonista + botones con enlace (WhatsApp, contacto, correo, LinkedIn, web, Instagram, llamar, ubicación) y la tarjeta ejecutiva. |
 | [`docs/contacto.vcf`](docs/contacto.vcf) | Contacto con foto, enlazado desde el PDF («Guardar contacto»). |
@@ -43,6 +43,14 @@ KVC_PUBLIC_URL=https://figit.ai/bryan/ node tools/make-pdf.mjs
 Dentro de KIMOS no hace falta nada de esto: al **Publicar**, el QR apunta a
 `{tu KIMOS}/api/apps/kimos-vcard/asset/card.html?i={documento}`, que sirve el
 propio KIMOS. El botón **Probar el QR** comprueba que ese enlace abre tu tarjeta.
+
+## Novedades 2.3 «Mi teléfono»
+
+- **Cada usuario, su identidad**: en KIMOS → pestaña NFC, elige la persona y
+  escanea su código con su Android. Su tarjeta (`?app=1`) guía la instalación
+  y abre la app ya identificada como esa persona.
+- **El APK viaja en el .kapp**: KIMOS lo sirve en
+  `/api/apps/kimos-vcard/asset/KIMOS-vCard.apk`.
 
 ## Novedades 2.2 «Conectar»
 

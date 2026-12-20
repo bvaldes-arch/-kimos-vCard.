@@ -115,6 +115,8 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         if (t != null) tab = t;
         Uri u = i.getData();
         if (u != null && "kimosvcard".equals(u.getScheme())) {
+            String card = u.getQueryParameter("card");
+            if (card != null && KimosLink.isKimosCard(card)) { link(card, true); return; }
             String url = u.getQueryParameter("url");
             if (url != null && url.startsWith("https://")) {
                 profile.url = url;
@@ -138,8 +140,35 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         }
     }
 
+    /**
+     * Vincula la app con la tarjeta de una persona en KIMOS: descarga su ficha
+     * publicada y deja la app identificada como esa persona.
+     */
+    void link(String cardUrl, boolean loud) {
+        if (loud) Toast.makeText(this, "Vinculando con tu tarjeta de KIMOS…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                KimosLink.Result r = KimosLink.fetch(cardUrl);
+                runOnUiThread(() -> {
+                    profile.apply(r, cardUrl);
+                    profile.save(this);
+                    QrWidgetProvider.refresh(this);
+                    if (loud) { tab = "share"; Toast.makeText(this, "Identificado como " + r.name + " · " + r.company, Toast.LENGTH_LONG).show(); }
+                    render(); applyNfcMode();
+                });
+            } catch (Exception e) {
+                if (loud) runOnUiThread(() -> Toast.makeText(this, "No se pudo vincular: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
     @Override
-    protected void onResume() { super.onResume(); applyNfcMode(); }
+    protected void onResume() {
+        super.onResume();
+        applyNfcMode();
+        // Mantiene tus datos al día con KIMOS (como mucho una vez por hora).
+        if (profile.linked() && System.currentTimeMillis() - profile.syncedAt > 3600_000L) link(profile.url, false);
+    }
 
     @Override
     protected void onPause() { super.onPause(); stopNfc(); }
@@ -324,6 +353,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         head.setBackgroundColor(Color.WHITE);
         head.addView(text("KIMOS vCard", 22, INK, true));
         head.addView(text(profile.name + " · " + profile.company, 13, MUTED, false));
+        if (profile.linked()) head.addView(text("✔ Identificado en KIMOS" + (profile.key.isEmpty() ? " · tarjeta principal" : " · tarjeta del equipo"), 11.5f, OK, true));
         root.addView(head);
 
         ScrollView sv = new ScrollView(this);
@@ -565,6 +595,18 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     }
 
     void renderProfile() {
+        add(text("Vincular con KIMOS", 19, INK, true));
+        add(text(profile.linked()
+            ? "Esta app está identificada como " + profile.name + ". Tus datos se actualizan solos desde KIMOS; tus toques NFC y tus prospectos te llegan a ti."
+            : "En la app KIMOS vCard (pestaña NFC) elige tu nombre y escanea el código con este teléfono, o pega aquí el enlace de tu tarjeta de KIMOS.", 13.5f, MUTED, false));
+        gap(6);
+        EditText linkField = field("Enlace de mi tarjeta en KIMOS", profile.linked() ? profile.url : "", InputType.TYPE_TEXT_VARIATION_URI);
+        add(button(profile.linked() ? "Actualizar desde KIMOS" : "Vincular", true, v -> {
+            String c = linkField.getText().toString().trim();
+            if (!KimosLink.isKimosCard(c)) { Toast.makeText(this, "Pega el enlace de tu tarjeta de KIMOS (…/card.html?i=…)", Toast.LENGTH_LONG).show(); return; }
+            link(c, true);
+        }));
+        gap(18);
         add(text("Tu tarjeta", 19, INK, true));
         add(text("El enlace es tu página de perfil (la tarjeta publicada en KIMOS o en tu dominio). Los datos se usan para el contacto sin internet.", 13.5f, MUTED, false));
         gap(8);

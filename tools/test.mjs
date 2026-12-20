@@ -238,6 +238,21 @@ console.log('\n▶ NFC (Android con Chrome)');
   ok(errs.length === 0, 'sin errores' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
 }
+console.log('\n▶ Tu tarjeta en tu teléfono (?app=1)');
+{
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, locale: 'es-CL',
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
+  const page = await ctx.newPage();
+  await page.goto(base + '?app=1', { waitUntil: 'networkidle' });
+  await page.waitForSelector('.kvc-app-steps');
+  ok(true, 'con ?app=1 abre los pasos para instalar y vincular');
+  ok((await page.getAttribute('.kvc-app-step a[download]', 'href')) === 'app/KIMOS-vCard.apk', 'paso 1: descarga del APK');
+  const intent = await page.getAttribute('.kvc-app-step a[href^="intent://"]', 'href');
+  ok(/^intent:\/\/config\?url=/.test(intent) && intent.includes('#Intent;scheme=kimosvcard;package=dev.kimos.vcard;S.browser_fallback_url=') && intent.includes(encodeURIComponent(EXPECTED)),
+    'paso 2: abre la app vinculada (o descarga el APK si falta)');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'app-setup-android.png') });
+  await ctx.close();
+}
 console.log('\n▶ Fondo de pantalla con QR');
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-CL', acceptDownloads: true });

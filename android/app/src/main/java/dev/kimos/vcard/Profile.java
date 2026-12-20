@@ -13,6 +13,9 @@ public final class Profile {
     public String url, name, title, company, phone, email, website;
     /** Qué se comparte por NFC: "card" (página de perfil), "vcard" (contacto) o "whatsapp". */
     public String mode;
+    /** Identidad en KIMOS: instancia y clave de la persona («» = tarjeta principal). */
+    public String instance, key;
+    public long syncedAt;
 
     public static Profile load(Context c) {
         SharedPreferences p = c.getSharedPreferences("perfil", Context.MODE_PRIVATE);
@@ -25,6 +28,9 @@ public final class Profile {
         r.email = p.getString("email", "bvaldes@figit.ai");
         r.website = p.getString("website", "https://figit.ai");
         r.mode = p.getString("mode", "card");
+        r.instance = p.getString("instance", "");
+        r.key = p.getString("key", "");
+        r.syncedAt = p.getLong("syncedAt", 0);
         return r;
     }
 
@@ -32,7 +38,16 @@ public final class Profile {
         c.getSharedPreferences("perfil", Context.MODE_PRIVATE).edit()
             .putString("url", url).putString("name", name).putString("title", title)
             .putString("company", company).putString("phone", phone).putString("email", email)
-            .putString("website", website).putString("mode", mode).apply();
+            .putString("website", website).putString("mode", mode)
+            .putString("instance", instance).putString("key", key).putLong("syncedAt", syncedAt).apply();
+    }
+
+    public boolean linked() { return instance != null && !instance.isEmpty(); }
+
+    public void apply(KimosLink.Result r, String cardUrl) {
+        url = KimosLink.cleanCardUrl(cardUrl);
+        name = r.name; title = r.title; company = r.company; phone = r.phone; email = r.email; website = r.website;
+        instance = r.instance; key = r.key; syncedAt = System.currentTimeMillis();
     }
 
     /** Enlace con la marca de origen: Medición cuenta aparte las aperturas por NFC. */

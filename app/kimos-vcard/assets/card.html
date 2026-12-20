@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="generator" content="KIMOS vCard 2.2.0">
+<meta name="generator" content="KIMOS vCard 2.3.0">
 <link rel="icon" href="logo-mark.png">
 <style>
   html, body { margin: 0; padding: 0; background: #F8FAFC; min-height: 100%; }
@@ -65,7 +65,10 @@
         // Medición (v1.3): una visita por apertura, con los canales tocados.
         statsEndpoint: j.data.stats === true ? api + '/api/public/app/' + encodeURIComponent(id) + '/submit/visita' : '',
         source: 'tarjeta KIMOS',
-        androidApp: 'https://bvaldes-arch.github.io/-kimos-vCard./app/KIMOS-vCard.apk',
+        // La app Android viaja dentro del .kapp: KIMOS la sirve junto a esta página.
+        androidApp: assetBase + 'KIMOS-vCard.apk',
+        // ?app=1: guía al dueño de ESTA tarjeta para instalar y vincular la app.
+        appSetup: { apk: assetBase + 'KIMOS-vCard.apk', card: here.replace(/([?&])(app|nfc|src|lang)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&+/, '?').replace(/&&+/g, '&'), kimos: true },
         member: member
       });
       // Atajo en la pantalla de inicio: ícono con la foto y nombre corto.

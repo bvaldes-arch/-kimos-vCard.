@@ -250,6 +250,14 @@ var KVC = (function () {
    ['Comparte acercando tu teléfono al de la otra persona, graba etiquetas, y pon tu QR en un widget o en la pantalla de bloqueo. Reemplaza a NFC Tools y a los emuladores de etiquetas.', 'Share by tapping your phone to theirs, write tags, and put your QR on a widget or the lock screen. Replaces NFC Tools and tag emulators.'],
    ['Descargar la app (APK)', 'Download the app (APK)'], ['Configurar la app con esta tarjeta', 'Set up the app with this card']
   ].forEach(function (x) { EN[x[0]] = x[1]; });
+  [['Tu tarjeta en tu teléfono', 'Your card on your phone'], ['Esta es la tarjeta de ', 'This is the card of '],
+   ['. Instala la app y vincúlala: quedará identificada como tú, y tus toques NFC y tus prospectos te llegarán a ti.', '. Install the app and link it: it will be identified as you, and your NFC taps and leads will reach you.'],
+   ['En iPhone no hay app: agrega esta tarjeta a tu inicio (Compartir → Agregar a inicio) y pon tu QR como fondo de pantalla (Código QR).', 'There is no iPhone app: add this card to your home screen (Share → Add to Home Screen) and set your QR as wallpaper (QR Code).'],
+   ['Instala la app KIMOS vCard', 'Install the KIMOS vCard app'], ['Descarga el APK y ábrelo. Si Android lo pide, permite instalar apps de este navegador.', 'Download the APK and open it. If Android asks, allow installing apps from this browser.'],
+   ['Vincúlala con tu tarjeta', 'Link it to your card'], ['Abre la app ya identificada como tú.', 'Opens the app already identified as you.'],
+   ['Abre esta página en tu Android y toca el botón.', 'Open this page on your Android and tap the button.'], ['Abrir y vincular en la app', 'Open and link in the app'],
+   ['Enlace de tu tarjeta', 'Your card link'], ['¿Ya tienes la app? En Perfil → Vincular con KIMOS, pega este enlace.', 'Already have the app? Paste this link in Profile → Link with KIMOS.']
+  ].forEach(function (x) { EN[x[0]] = x[1]; });
   function tr(lang, s) { return lang === 'en' && EN[s] ? EN[s] : s; }
   function pickLang(opts) {
     if (opts && (opts.lang === 'es' || opts.lang === 'en')) return opts.lang;
@@ -809,6 +817,33 @@ var KVC = (function () {
           step(_('Android (Chrome)'), _('Toca ⋮ y luego «Agregar a la pantalla principal».'))),
         installEvt ? h('div', { class: 'kvc-modal-actions' },
           h('button', { type: 'button', class: 'kvc-btn-s kvc-btn-s-primary', on: { click: function () { installEvt.prompt(); modalHost.replaceChildren(); } } }, icon('smartphone'), h('span', { text: _('Agregar ahora') }))) : null);
+    }
+    /* «Tu tarjeta en tu Android» (v2.3): con ?app=1 la tarjeta guía a su dueño
+       para instalar la app y vincularla con SU identidad (su tarjeta de KIMOS). */
+    function appModal() {
+      var s2 = opts.appSetup || {};
+      var ua2 = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      var android2 = /Android/i.test(ua2), ios2 = /iPhone|iPad|iPod/i.test(ua2);
+      var cardUrl = s2.card || baseQr;
+      var cfg = s2.kimos
+        ? 'card=' + encodeURIComponent(cardUrl)
+        : ['url=' + encodeURIComponent(cardUrl), 'name=' + encodeURIComponent(p.name), 'title=' + encodeURIComponent(p.title), 'company=' + encodeURIComponent(p.company), 'phone=' + encodeURIComponent(p.phone), 'email=' + encodeURIComponent(p.email), 'website=' + encodeURIComponent(p.website)].join('&');
+      // Chrome abre la app si está instalada; si no, descarga el APK.
+      var intent = 'intent://config?' + cfg + '#Intent;scheme=kimosvcard;package=dev.kimos.vcard;S.browser_fallback_url=' + encodeURIComponent(s2.apk || '') + ';end';
+      var step = function (n, t, d, btn) { return h('div', { class: 'kvc-app-step' }, h('span', { class: 'kvc-app-n', text: String(n) }), h('div', null, h('strong', { text: t }), h('small', { text: d }), btn || null)); };
+      return h('div', null,
+        h('h3', { class: 'kvc-modal-t', text: _('Tu tarjeta en tu teléfono') }),
+        h('p', { class: 'kvc-modal-s', text: _('Esta es la tarjeta de ') + p.name + _('. Instala la app y vincúlala: quedará identificada como tú, y tus toques NFC y tus prospectos te llegarán a ti.') }),
+        ios2 ? h('p', { class: 'kvc-modal-s', text: _('En iPhone no hay app: agrega esta tarjeta a tu inicio (Compartir → Agregar a inicio) y pon tu QR como fondo de pantalla (Código QR).') }) : null,
+        !ios2 ? h('div', { class: 'kvc-app-steps' },
+          step(1, _('Instala la app KIMOS vCard'), _('Descarga el APK y ábrelo. Si Android lo pide, permite instalar apps de este navegador.'),
+            s2.apk ? a(s2.apk, 'kvc-btn-s kvc-btn-s-primary', { download: '' }, [icon('download'), h('span', { text: _('Descargar la app (APK)') })]) : null),
+          step(2, _('Vincúlala con tu tarjeta'), android2 ? _('Abre la app ya identificada como tú.') : _('Abre esta página en tu Android y toca el botón.'),
+            android2 ? a(intent, 'kvc-btn-s', null, [icon('smartphone'), h('span', { text: _('Abrir y vincular en la app') })]) : null)) : null,
+        h('div', { class: 'kvc-copy' },
+          h('input', { class: 'kvc-input', value: cardUrl, readonly: true, 'aria-label': _('Enlace de tu tarjeta') }),
+          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(cardUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar') }))),
+        h('small', { class: 'kvc-app-hint', text: _('¿Ya tienes la app? En Perfil → Vincular con KIMOS, pega este enlace.') }));
     }
     function vcardModal() {
       var text = vcard(p, '');
@@ -1392,6 +1427,7 @@ var KVC = (function () {
 
     setView(view);
     paintQr();
+    if (opts.appSetup && qs.get('app') === '1' && !opts.preview) setTimeout(function () { openModal(appModal()); }, 300);
     while (root.firstChild) root.removeChild(root.firstChild);
     root.appendChild(wrap);
     return {
@@ -1585,7 +1621,7 @@ var KVC = (function () {
       '<style>html,body{margin:0;padding:0;background:#F8FAFC}#kvc-root{min-height:100vh;display:flex;flex-direction:column}#kvc-root>.kvc{flex:1}</style>\n' +
       '</head>\n<body>\n<div id="kvc-root"></div>\n<script>\n' + String(coreSrc).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--') + '\n' +
       'KVC.injectCss();(function(){var P=' + json + ',O={qrUrl:' + JSON.stringify(extra.qrUrl || '') + '||undefined,' +
-        'leadEndpoint:' + JSON.stringify(extra.leadEndpoint || '') + ',statsEndpoint:' + JSON.stringify(extra.statsEndpoint || '') + ',source:"sitio propio",androidApp:' + JSON.stringify(extra.androidApp || '') + '};' +
+        'leadEndpoint:' + JSON.stringify(extra.leadEndpoint || '') + ',statsEndpoint:' + JSON.stringify(extra.statsEndpoint || '') + ',source:"sitio propio",androidApp:' + JSON.stringify(extra.androidApp || '') + ',appSetup:' + JSON.stringify(extra.androidApp ? { apk: extra.androidApp, card: extra.qrUrl || '', kimos: false } : null) + '};' +
         // kvc-config.json (opcional, junto al HTML): {"gateway":"…/api/public/app/{instancia}/submit/"}
         // conecta formulario y medición con la app sin regenerar la página.
         'function go(){KVC.mount(document.getElementById("kvc-root"),P,O);}' +

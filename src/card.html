@@ -65,7 +65,10 @@
         // Medición (v1.3): una visita por apertura, con los canales tocados.
         statsEndpoint: j.data.stats === true ? api + '/api/public/app/' + encodeURIComponent(id) + '/submit/visita' : '',
         source: 'tarjeta KIMOS',
-        androidApp: '/*@@APK@@*/',
+        // La app Android viaja dentro del .kapp: KIMOS la sirve junto a esta página.
+        androidApp: assetBase + 'KIMOS-vCard.apk',
+        // ?app=1: guía al dueño de ESTA tarjeta para instalar y vincular la app.
+        appSetup: { apk: assetBase + 'KIMOS-vCard.apk', card: here.replace(/([?&])(app|nfc|src|lang)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&+/, '?').replace(/&&+/g, '&'), kimos: true },
         member: member
       });
       // Atajo en la pantalla de inicio: ícono con la foto y nombre corto.
