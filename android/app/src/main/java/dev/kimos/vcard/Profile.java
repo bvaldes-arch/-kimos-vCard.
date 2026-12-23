@@ -50,13 +50,21 @@ public final class Profile {
         instance = r.instance; key = r.key; syncedAt = System.currentTimeMillis();
     }
 
-    /** Enlace con la marca de origen: Medición cuenta aparte las aperturas por NFC. */
-    public String nfcUrl() { return withParam(url, "src=nfc"); }
-    public String qrUrl() { return url; }
+    /**
+     * Enlaces con la marca de origen (?src=): el Informe de KIMOS cuenta aparte
+     * lo que se abre desde una etiqueta (nfc), acercando este teléfono (app-nfc),
+     * desde el QR de la app o el widget (app-qr) y desde el fondo de bloqueo (lock).
+     */
+    public String tagUrl() { return withSrc(url, "nfc"); }
+    public String nfcUrl() { return withSrc(url, "app-nfc"); }
+    public String qrUrl() { return withSrc(url, "app-qr"); }
+    public String lockUrl() { return withSrc(url, "lock"); }
+    public String linkUrl() { return withSrc(url, "link"); }
 
-    static String withParam(String u, String q) {
-        if (u == null || u.isEmpty()) return u;
-        return u + (u.contains("?") ? "&" : "?") + q;
+    static String withSrc(String u, String src) {
+        if (u == null || !u.startsWith("http")) return u;
+        String c = u.replaceAll("([?&])(src|go|app|nfc)=[^&#]*&?", "$1").replaceAll("[?&]$", "").replace("?&", "?");
+        return c + (c.contains("?") ? "&" : "?") + "src=" + src;
     }
 
     public String digits() { return phone == null ? "" : phone.replaceAll("[^0-9]", ""); }
@@ -84,11 +92,15 @@ public final class Profile {
         return b.append("END:VCARD").toString();
     }
 
-    public NdefMessage message(String which) {
+    /** Lo que entrega este teléfono al acercarlo a otro. */
+    public NdefMessage message(String which) { return message(which, false); }
+
+    /** forTag = true: lo que se graba en una etiqueta física (origen «nfc»). */
+    public NdefMessage message(String which, boolean forTag) {
         if ("vcard".equals(which)) {
             return new NdefMessage(NdefRecord.createMime("text/vcard", vcard().getBytes(StandardCharsets.UTF_8)));
         }
-        String u = "whatsapp".equals(which) ? whatsappUrl() : nfcUrl();
+        String u = "whatsapp".equals(which) ? whatsappUrl() : forTag ? tagUrl() : nfcUrl();
         return new NdefMessage(NdefRecord.createUri(u));
     }
 

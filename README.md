@@ -14,7 +14,7 @@ empresa, la app asume su identidad desde el registro de marcas de KIMOS
 
 | Archivo | Qué es |
 |---|---|
-| [`kimos-vcard-2.3.0.kapp`](kimos-vcard-2.3.0.kapp) | La app para KIMOS: Tienda → *Instalar desde archivo* (superadmin). |
+| [`kimos-vcard-2.4.0.kapp`](kimos-vcard-2.4.0.kapp) | La app para KIMOS: Tienda → *Instalar desde archivo* (superadmin). |
 | [`docs/index.html`](docs/index.html) | La tarjeta pública autónoma (lo que se abre al escanear). Publicada con GitHub Pages. |
 | [`docs/Bryan_Valdes_FIGIT_Tarjeta_Digital.pdf`](docs/Bryan_Valdes_FIGIT_Tarjeta_Digital.pdf) | PDF interactivo: QR protagonista + botones con enlace (WhatsApp, contacto, correo, LinkedIn, web, Instagram, llamar, ubicación) y la tarjeta ejecutiva. |
 | [`docs/contacto.vcf`](docs/contacto.vcf) | Contacto con foto, enlazado desde el PDF («Guardar contacto»). |
@@ -43,6 +43,36 @@ KVC_PUBLIC_URL=https://figit.ai/bryan/ node tools/make-pdf.mjs
 Dentro de KIMOS no hace falta nada de esto: al **Publicar**, el QR apunta a
 `{tu KIMOS}/api/apps/kimos-vcard/asset/card.html?i={documento}`, que sirve el
 propio KIMOS. El botón **Probar el QR** comprueba que ese enlace abre tu tarjeta.
+
+## Novedades 2.4 «Contactos»
+
+Registro, seguimiento e informe de cada contacto (match) hecho con la tarjeta,
+por todos sus canales:
+
+- **Origen en cada QR y enlace** (`?src=`): QR en pantalla (`qr`), del PDF
+  (`pdf`), del fondo de bloqueo (`lock`), de la app o el widget (`app-qr`),
+  etiqueta NFC (`nfc`), teléfono a teléfono (`app-nfc`) y enlace compartido
+  (`link`). Cada apertura, toque de canal, contacto guardado y prospecto queda
+  atribuido a su origen.
+- **QR directo a WhatsApp, web, Instagram o LinkedIn medibles**: con la
+  medición activa pasan un instante por la tarjeta (`?go=whatsapp&src=qr`),
+  se cuentan y abren el canal.
+- **Prospectos con seguimiento**: etapas (Nuevo, Contactado, Reunión,
+  Cliente, Descartado), próximo seguimiento (mañana, 3 días, 1 semana), notas
+  con historial, filtro de pendientes (vencidos o «Nuevo» sin respuesta en
+  48 h) y exportación CSV.
+- **Informe** (antes Medición): embudo apertura → interacción → match →
+  contactado → reunión → cliente, tabla por origen, canales tocados, etapas,
+  tiempo de respuesta, pendientes y recomendaciones. «Descargar informe» crea
+  un HTML listo para imprimir o guardar como PDF.
+- **App Android 1.2.0**: pestaña **Contactos** para anotar a cada persona
+  (cómo se conocieron: NFC, QR, etiqueta, evento, referido; dónde; nota),
+  seguimiento con WhatsApp, llamada o correo en un toque, informe propio
+  (entregas por NFC, matches, contactados, clientes) para compartir y CSV.
+  Cuenta cada tarjeta entregada por NFC y, vinculada con KIMOS, envía los
+  contactos a Prospectos y los totales al Informe de esa persona. Acepta
+  contactos compartidos desde la agenda (.vcf).
+- Agente: `GET_STATS` (informe con recomendaciones) y `SET_LEAD_STAGE`.
 
 ## Novedades 2.3 «Mi teléfono»
 
@@ -74,7 +104,7 @@ Como NFC Tools, Wave Connect, Spreadly o Knowee, sin salir de KIMOS:
    contacto sin internet o WhatsApp directo), **graba, verifica, borra o
    bloquea**. Etiquetas recomendadas: NTAG215 o NTAG216.
 3. **iPhone**: Safari no graba NFC; copia el enlace y grábalo con la app NFC Tools.
-4. **Medición**: los toques con la etiqueta se cuentan aparte («Por NFC»).
+4. **Informe**: los toques con la etiqueta se cuentan aparte (origen «Etiqueta NFC»).
 
 Para GitHub Pages: `https://bvaldes-arch.github.io/-kimos-vCard./?nfc=1`.
 

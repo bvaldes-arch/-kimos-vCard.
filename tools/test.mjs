@@ -19,6 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const EXPECTED = process.env.KVC_PUBLIC_URL || pkg.kvc.publicUrl;
 const EXPECTED_NFC = EXPECTED + (EXPECTED.includes('?') ? '&' : '?') + 'src=nfc';
+// v2.4: cada QR lleva su origen (?src=) para el Informe.
+const EXPECTED_QR = EXPECTED + (EXPECTED.includes('?') ? '&' : '?') + 'src=qr';
+const EXPECTED_LOCK = EXPECTED + (EXPECTED.includes('?') ? '&' : '?') + 'src=lock';
 const shotsIdx = process.argv.indexOf('--shots');
 const SHOTS = shotsIdx > 0 ? process.argv[shotsIdx + 1] : '';
 const jsqrSrc = fs.readFileSync(path.join(ROOT, 'tools/vendor/jsQR.js'), 'utf8');
@@ -35,7 +38,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '  ✔ ' : '  ✖ ') + m); if (!c) fails++; };
 
-async function decodeQrs(page, label, expected = EXPECTED) {
+async function decodeQrs(page, label, expected = EXPECTED_QR) {
   const results = await page.evaluate(async (src) => {
     // eslint-disable-next-line no-new-func
     const jsQR = new Function(src + '; return jsQR;')();
@@ -173,7 +176,7 @@ for (const [name, ctxOpts] of [
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 700, 700); g.drawImage(img, 50, 50, 600, 600);
     const d = g.getImageData(0, 0, 700, 700); const code = jsQR(d.data, 700, 700); return code ? code.data : null;
   }, [jsqrSrc, pngData]);
-  ok(pngText === EXPECTED, 'PNG HD con logo decodifica → ' + pngText);
+  ok(pngText === EXPECTED_QR, 'PNG HD con logo decodifica → ' + pngText);
   // Un destino no ejecutable se rechaza y el QR se queda con el real.
   await page.fill('.kvc-qrview .kvc-input', 'blob:https://x/123');
   await page.dispatchEvent('.kvc-qrview .kvc-input', 'input');
@@ -269,7 +272,7 @@ console.log('\n▶ Fondo de pantalla con QR');
       const k = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
       return { w: img.width, h: img.height, qr: k ? k.data : null };
     }, [jsqrSrc, data]);
-    ok(r.w === W && r.h === H && r.qr === EXPECTED, `fondo ${dev} ${r.w}×${r.h}, su QR abre ${r.qr}`);
+    ok(r.w === W && r.h === H && r.qr === EXPECTED_LOCK, `fondo ${dev} ${r.w}×${r.h}, su QR abre ${r.qr}`);
     if (SHOTS) fs.copyFileSync(await dl.path(), path.join(SHOTS, 'fondo-' + dev + '.png'));
   }
   await ctx.close();

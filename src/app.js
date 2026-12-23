@@ -53,7 +53,7 @@ const TABS = [
   { id: 'marca', label: 'Marca' },
   { id: 'publicar', label: 'Publicar' },
   { id: 'prospectos', label: 'Prospectos' },
-  { id: 'medicion', label: 'Medición' },
+  { id: 'medicion', label: 'Informe' },
   { id: 'equipo', label: 'Equipo' },
   { id: 'nfc', label: 'NFC' },
 ];
@@ -170,6 +170,31 @@ const CHANNELS = [
   ['whatsapp', 'WhatsApp'], ['email', 'Correo'], ['linkedin', 'LinkedIn'], ['website', 'Sitio web'],
   ['instagram', 'Instagram'], ['phone', 'Llamar'], ['maps', 'Ubicación'],
 ];
+/* ── Informe (v2.4) ──
+   Origen de cada apertura (?src= del QR o enlace que la trajo) y de cada
+   prospecto (`via`), etapas del seguimiento y lo que la app Android anota. */
+const ORIGINS = [
+  ['qr', 'QR en pantalla'], ['pdf', 'QR del PDF'], ['lock', 'QR fondo de bloqueo'], ['app-qr', 'QR en la app o widget'],
+  ['nfc', 'Etiqueta NFC'], ['app-nfc', 'NFC teléfono a teléfono'], ['link', 'Enlace compartido'],
+  ['app', 'Anotado en la app'], ['', 'Directo o sin marca'],
+];
+const ORIGIN_LABEL = Object.fromEntries(ORIGINS);
+const originOf = (src) => { const k = String(src || ''); return k in ORIGIN_LABEL ? k : (k.indexOf('app') === 0 ? 'app' : ''); };
+const STAGES = [
+  ['new', 'Nuevo'], ['contacted', 'Contactado'], ['meeting', 'Reunión'], ['converted', 'Cliente'], ['lost', 'Descartado'], ['archived', 'Archivado'],
+];
+const STAGE_LABEL = Object.fromEntries(STAGES);
+const OPEN_STAGES = ['new', 'contacted', 'meeting'];
+const MET_LABEL = { 'app-nfc': 'NFC', qr: 'QR', nfc: 'Etiqueta NFC', evento: 'Evento o reunión', referido: 'Referido', otro: 'Otro' };
+/* Seguimiento pendiente: fecha acordada vencida, o «Nuevo» sin contactar en 48 h. */
+function dueOf(l, nowMs) {
+  const st = l.status || 'new';
+  if (OPEN_STAGES.indexOf(st) < 0) return '';
+  const next = Date.parse(l.nextAt || '');
+  if (!isNaN(next)) return next <= nowMs ? 'vencido' : '';
+  const t = Date.parse(l.createdAt || '');
+  return st === 'new' && !isNaN(t) && nowMs - t > 48 * 3600000 ? 'sin respuesta' : '';
+}
 function summarize(visits, leads, days, now, member) {
   const end = now ? new Date(now) : new Date();
   if (member !== undefined && member !== null && member !== '*') {
@@ -183,37 +208,112 @@ function summarize(visits, leads, days, now, member) {
   const ls = (leads || []).filter((l) => inRange(l.createdAt) && ((l.data || {}).source || '') !== 'vista previa');
   const clicks = {};
   CHANNELS.forEach(([k]) => { clicks[k] = 0; });
-  let opens = 0, saved = 0, shared = 0, qr = 0, mobile = 0, en = 0, touched = 0, nfc = 0;
+  let opens = 0, saved = 0, shared = 0, qr = 0, mobile = 0, en = 0, touched = 0, nfc = 0, goes = 0;
   const refs = {};
+  const origins = {};
+  ORIGINS.forEach(([k]) => { origins[k] = { opens: 0, touched: 0, saved: 0, leads: 0, clients: 0 }; });
+  const app = { nfc: 0, shares: 0, tags: 0, contacts: 0 };
   vs.forEach((v) => {
     const d = v.d || {};
+    // Resumen que manda la app Android (no es una visita a la tarjeta).
+    if (d.app === '1') {
+      app.nfc += Number(d.nfc) || 0; app.shares += Number(d.shares) || 0; app.tags += Number(d.tags) || 0;
+      return;
+    }
+    const o = origins[originOf(d.src)];
+    const cs = String(d.clicks || '').split(',').filter(Boolean);
     if (d.visit === '1') {
-      opens++;
+      opens++; o.opens++;
       if (d.mobile === '1') mobile++;
       if (d.lang === 'en') en++;
-      if (d.src === 'nfc') nfc++;
+      if (d.src === 'nfc' || d.src === 'app-nfc') nfc++;
+      if (d.go) goes++;
       const r = d.ref ? String(d.ref).replace(/^www\./, '') : 'Directo o QR';
       refs[r] = (refs[r] || 0) + 1;
+      if (cs.length || d.saved === '1') o.touched++;
     }
-    const cs = String(d.clicks || '').split(',').filter(Boolean);
     if (cs.length) touched++;
     cs.forEach((c) => { if (c in clicks) clicks[c]++; });
-    if (d.saved === '1') saved++;
+    if (d.saved === '1') { saved++; o.saved++; }
     if (d.shared === '1') shared++;
     if (d.qr === '1') qr++;
   });
+  const nowMs = end.getTime();
+  const pipeline = {};
+  STAGES.forEach(([k]) => { pipeline[k] = 0; });
+  const due = [];
+  const waits = [];
+  let contacted = 0, meetings = 0, clients = 0;
+  ls.forEach((l) => {
+    const d = l.data || {};
+    const st = l.status || 'new';
+    pipeline[st] = (pipeline[st] || 0) + 1;
+    const o = origins[d.source === 'app' ? 'app' : originOf(d.via)];
+    o.leads++;
+    if (st === 'converted') { o.clients++; clients++; }
+    if (d.source === 'app') app.contacts++;
+    if (l.contactedAt || ['contacted', 'meeting', 'converted'].indexOf(st) >= 0) contacted++;
+    if (l.meetingAt || st === 'meeting' || (st === 'converted' && l.meetingAt)) meetings++;
+    const c = Date.parse(l.contactedAt || ''), t = Date.parse(l.createdAt || '');
+    if (!isNaN(c) && !isNaN(t) && c >= t) waits.push((c - t) / 3600000);
+    const why = dueOf(l, nowMs);
+    if (why) due.push({ id: l.id, name: d.name || '(sin nombre)', company: d.company || '', why, nextAt: l.nextAt || '', stage: st });
+  });
+  waits.sort((a, b) => a - b);
+  const responseH = waits.length ? Math.round(waits[Math.floor((waits.length - 1) / 2)] * 10) / 10 : null;
   const n = days || 30;
   const daily = [];
   for (let i = n - 1; i >= 0; i--) {
     const day = new Date(end.getTime() - i * 86400000).toISOString().slice(0, 10);
-    daily.push({ day, opens: vs.filter((v) => (v.d || {}).visit === '1' && String(v.at).slice(0, 10) === day).length });
+    daily.push({
+      day,
+      opens: vs.filter((v) => (v.d || {}).visit === '1' && (v.d || {}).app !== '1' && String(v.at).slice(0, 10) === day).length,
+      leads: ls.filter((l) => String(l.createdAt).slice(0, 10) === day).length,
+    });
   }
   const totalClicks = Object.keys(clicks).reduce((a, k) => a + clicks[k], 0);
+  // «Match» = intercambio completo: la persona recibió tu tarjeta y tú tienes
+  // sus datos (dejó el formulario o la anotaste en la app).
+  const matches = ls.length;
+  const engaged = Math.min(opens, ORIGINS.reduce((a, [k]) => a + origins[k].touched, 0));
   return {
     opens, totalClicks, clicks, saved, shared, qr, leads: ls.length,
     conversion: opens ? Math.min(100, Math.round((ls.length / opens) * 1000) / 10) : 0,
-    mobile, en, refs, daily, touched, nfc,
+    mobile, en, refs, daily, touched, nfc, goes, origins, app, pipeline, due, responseH,
+    matches, contacted, meetings, clients, engaged,
+    funnel: [['Aperturas de la tarjeta', opens], ['Interactuaron (canal o guardar)', engaged], ['Matches (tienes sus datos)', matches],
+      ['Contactados', contacted], ['Reuniones', meetings], ['Clientes', clients]],
   };
+}
+/* Recomendaciones del informe: reglas simples y verificables sobre los números. */
+function insights(st) {
+  const out = [];
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const rows = ORIGINS.map(([k, label]) => Object.assign({ k, label }, st.origins[k])).filter((r) => r.opens >= 3);
+  const best = rows.slice().sort((a, b) => (b.leads / b.opens) - (a.leads / a.opens))[0];
+  if (best && best.leads) out.push('Tu origen que más convierte es «' + best.label + '»: ' + pct(best.leads, best.opens) + '% de sus aperturas terminó en un match. Úsalo más.');
+  const top = rows.slice().sort((a, b) => b.opens - a.opens)[0];
+  if (top && (!best || top.k !== best.k)) out.push('«' + top.label + '» trae más aperturas (' + top.opens + '), pero convierte menos: agrega una invitación a dejar tus datos cuando lo uses.');
+  if (st.opens >= 10 && st.leads / st.opens < 0.05) out.push('Menos del 5% de las aperturas deja sus datos: activa «Déjame tus datos» y menciónalo al compartir tu tarjeta.');
+  if (st.due.length) out.push(st.due.length + (st.due.length === 1 ? ' seguimiento está pendiente' : ' seguimientos están pendientes') + ': contáctalos hoy (pestaña Prospectos).');
+  if (st.responseH !== null && st.responseH > 24) out.push('Respondes en ' + st.responseH + ' h (mediana). Contestar el mismo día multiplica las reuniones.');
+  if (st.responseH !== null && st.responseH <= 24) out.push('Buen ritmo: respondes en ' + st.responseH + ' h (mediana).');
+  if (st.matches && st.contacted < st.matches) out.push((st.matches - st.contacted) + ' de ' + st.matches + ' matches aún no han sido contactados.');
+  const wa = st.clicks.whatsapp || 0;
+  if (st.totalClicks >= 5 && wa / st.totalClicks >= 0.5) out.push('WhatsApp concentra el ' + pct(wa, st.totalClicks) + '% de los toques: tenlo siempre a mano para responder.');
+  if (!st.nfc && !st.app.nfc && st.opens >= 5) out.push('Aún no hay aperturas por NFC: graba una tarjeta o sticker, o comparte desde la app Android.');
+  if (!out.length) out.push('Aún hay pocos datos para recomendar. Comparte tu QR y tu tarjeta NFC esta semana y vuelve a mirar.');
+  return out;
+}
+const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+function leadsCsv(list, memberName) {
+  const head = ['Fecha', 'Nombre', 'Empresa', 'Correo', 'Teléfono', 'Origen', 'Cómo se conocieron', 'Lugar', 'Para', 'Etapa', 'Próximo seguimiento', 'Contactado', 'Mensaje o nota'];
+  const rows = (list || []).map((l) => {
+    const d = l.data || {};
+    return [l.createdAt, d.name, d.company, d.email, d.phone, ORIGIN_LABEL[d.source === 'app' ? 'app' : originOf(d.via)], d.met ? MET_LABEL[d.met] || d.met : '', d.place || '',
+      memberName ? memberName(d.for || '') : d.for || '', STAGE_LABEL[l.status || 'new'] || l.status, l.nextAt || '', l.contactedAt || '', d.message || ''];
+  });
+  return '\ufeff' + [head].concat(rows).map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
 
 export default function mount(shell) {
@@ -490,7 +590,9 @@ export default function mount(shell) {
       public: {
         enabled: !!enabled,
         // «Déjame tus datos»: el gateway acepta envíos solo en el canal 'lead'.
-        channels: [].concat(model.profile.leadForm === 'on' ? ['lead'] : [], model.profile.stats === 'on' ? ['visita'] : []),
+        // 'lead' queda abierto aunque el formulario esté apagado: la app Android
+        // de cada persona anota ahí los contactos que hace en persona.
+        channels: ['lead'].concat(model.profile.stats === 'on' ? ['visita'] : []),
         // Lo que ve el mundo: SOLO la tarjeta. Es información de contacto
         // pensada para compartirse; nada más de la instancia sale de aquí.
         data: enabled ? {
@@ -529,7 +631,7 @@ export default function mount(shell) {
         .map((it) => Object.assign({}, it, { data: it.data || {} }))
         .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       const visits = subs.filter((it) => it.channel === 'visita').map((it) => ({ at: it.createdAt || '', d: it.data || {} }));
-      const sig = JSON.stringify(list.map((l) => [l.id, l.status, l.recordRef || ''])) + '|' + visits.length;
+      const sig = JSON.stringify(list.map((l) => [l.id, l.status, l.recordRef || '', l.updatedAt || '', l.nextAt || ''])) + '|' + visits.length;
       if (sig !== leads.sig || !leads.loaded) { leads = { list, visits, loaded: true, error: '', sig }; emit(); }
     } catch (e) {
       leads = Object.assign({}, leads, { loaded: true, error: 'No se pudieron leer los prospectos: ' + String((e && e.message) || e) });
@@ -541,6 +643,19 @@ export default function mount(shell) {
       await shell.items.update(lead.id, Object.assign({ updatedAt: new Date().toISOString() }, patch));
       await loadLeads();
     } catch (e) { shell.notify({ level: 'error', text: 'No se pudo actualizar: ' + String((e && e.message) || e) }); }
+  }
+  /* Etapa del seguimiento con historial (quién sabe cuándo se contactó,
+     cuándo hubo reunión) y la próxima fecha acordada. */
+  async function setStage(lead, stage, extra) {
+    const now = new Date().toISOString();
+    const patch = Object.assign({ status: stage }, extra || {});
+    if (stage === 'contacted' && !lead.contactedAt) patch.contactedAt = now;
+    if (stage === 'meeting') { if (!lead.meetingAt) patch.meetingAt = now; if (!lead.contactedAt) patch.contactedAt = now; }
+    if (['converted', 'lost', 'archived'].indexOf(stage) >= 0) patch.nextAt = '';
+    const note = (extra && extra.note) || '';
+    delete patch.note;
+    patch.history = (lead.history || []).concat([{ at: now, stage, note }]).slice(-40);
+    await setLeadStatus(lead, patch);
   }
   async function convertLead(lead) {
     const d = lead.data || {};
@@ -557,7 +672,7 @@ export default function mount(shell) {
       try {
         await shell.records.link(r.ref, { instanceId, itemId: lead.id, kind: 'prospecto', label: (d.name || '') + (d.company ? ' · ' + d.company : '') });
       } catch (e) { /* el enlace es índice inverso: el contacto ya existe */ }
-      await setLeadStatus(lead, { status: 'converted', recordRef: r.ref, convertedAt: new Date().toISOString() });
+      await setStage(lead, 'converted', { recordRef: r.ref, convertedAt: new Date().toISOString() });
       shell.notify({ level: 'success', text: (r.created ? 'Contacto creado: ' : 'Ya existía; quedó enlazado: ') + (d.name || '') });
     } catch (e) {
       shell.notify({ level: 'error', text: 'No se pudo pasar a Clientes: ' + String((e && e.message) || e) });
@@ -618,7 +733,7 @@ export default function mount(shell) {
       let ogImage = '';
       if (shell.files && shell.files.upload) {
         try {
-          const blob = await KVC.shareImage(p, { qrUrl: qrTarget() });
+          const blob = await KVC.shareImage(p, { qrUrl: KVC.withSrc(qrTarget(), 'qr') });
           ogImage = await shell.files.upload(new File([blob], 'compartir.png', { type: 'image/png' }), { folder: 'tarjeta', maxMB: 3 });
         } catch (e) { ogImage = ''; }
       }
@@ -654,7 +769,8 @@ export default function mount(shell) {
         { name: 'LIST_TEAM', description: 'Lista las tarjetas del equipo publicadas en esta instancia (clave, nombre, cargo, enlace).', inputSchema: { type: 'object', properties: {} } },
         { name: 'SET_TEAM_MEMBER', description: 'Crea o actualiza la tarjeta de una persona del equipo. key: identificador corto. Campos personales: name, title, titleEn, email, phone, whatsapp, linkedin. on=false la despublica.', inputSchema: { type: 'object', properties: { key: { type: 'string' }, on: { type: 'boolean' }, name: { type: 'string' }, title: { type: 'string' }, titleEn: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' }, whatsapp: { type: 'string' }, linkedin: { type: 'string' } }, required: ['key'] } },
         { name: 'DRAFT_FOLLOW_UP', description: 'Redacta el mensaje de seguimiento para un prospecto (id de LIST_LEADS). tone: breve | cordial | formal. channel: whatsapp | email.', inputSchema: { type: 'object', properties: { leadId: { type: 'string' }, tone: { type: 'string' }, channel: { type: 'string' } }, required: ['leadId'] } },
-        { name: 'GET_STATS', description: 'Medición de la tarjeta: aperturas, toques por canal (WhatsApp, correo, LinkedIn, web, Instagram, llamar, ubicación), contactos guardados y prospectos. days: 7, 30, 90 o 0 (todo).', inputSchema: { type: 'object', properties: { days: { type: 'number' } } } },
+        { name: 'GET_STATS', description: 'Informe de contactos: aperturas por origen (QR en pantalla, PDF, fondo de bloqueo, app, etiqueta NFC, NFC teléfono a teléfono, enlace), toques por canal, matches (personas de las que tienes los datos), embudo hasta clientes, etapas del seguimiento, pendientes, tiempo de respuesta y recomendaciones. days: 7, 30, 90 o 0 (todo). member: clave de la persona del equipo («» = principal).', inputSchema: { type: 'object', properties: { days: { type: 'number' }, member: { type: 'string' } } } },
+        { name: 'SET_LEAD_STAGE', description: 'Mueve un prospecto (id de LIST_LEADS) a una etapa: new | contacted | meeting | converted | lost | archived. nextAt: fecha ISO del próximo seguimiento. note: nota para el historial.', inputSchema: { type: 'object', properties: { leadId: { type: 'string' }, stage: { type: 'string' }, nextAt: { type: 'string' }, note: { type: 'string' } }, required: ['leadId', 'stage'] } },
         { name: 'LIST_LEADS', description: 'Lista los prospectos que dejaron sus datos en la tarjeta (nombre, empresa, correo, teléfono, mensaje, estado).', inputSchema: { type: 'object', properties: {} } },
         { name: 'SET_PUBLISHED', description: 'Publica (true) o despublica (false) la página pública que abre el QR.', inputSchema: { type: 'object', properties: { published: { type: 'boolean' } }, required: ['published'] } },
       ],
@@ -697,13 +813,23 @@ export default function mount(shell) {
         if (t === 'GET_STATS') {
           await loadLeads();
           const days = [7, 30, 90, 0].indexOf(Number(pl.days)) >= 0 ? Number(pl.days) : 30;
-          const st = summarize(leads.visits, leads.list, days);
+          const st = summarize(leads.visits, leads.list, days, undefined, typeof pl.member === 'string' ? pl.member : undefined);
           delete st.daily;
-          return { success: true, message: JSON.stringify(Object.assign({ periodo: days ? days + ' días' : 'todo' }, st)) };
+          return { success: true, message: JSON.stringify(Object.assign({ periodo: days ? days + ' días' : 'todo', recomendaciones: insights(st) }, st)) };
+        }
+        if (t === 'SET_LEAD_STAGE') {
+          await loadLeads();
+          const lead = leads.list.find((x) => x.id === pl.leadId);
+          if (!lead) return { success: false, error: 'No existe ese prospecto' };
+          if (!STAGE_LABEL[pl.stage]) return { success: false, error: 'Etapa no válida' };
+          const extra = { note: String(pl.note || '').slice(0, 300) };
+          if (pl.nextAt && !isNaN(Date.parse(pl.nextAt))) extra.nextAt = new Date(pl.nextAt).toISOString();
+          await setStage(lead, pl.stage, extra);
+          return { success: true, message: (lead.data.name || 'Prospecto') + ' → ' + STAGE_LABEL[pl.stage] };
         }
         if (t === 'LIST_LEADS') {
           await loadLeads();
-          return { success: true, message: JSON.stringify(leads.list.slice(0, 50).map((l) => Object.assign({ id: l.id, status: l.status || 'new', at: l.createdAt }, l.data))) };
+          return { success: true, message: JSON.stringify(leads.list.slice(0, 50).map((l) => Object.assign({ id: l.id, status: l.status || 'new', at: l.createdAt, nextAt: l.nextAt || '', origen: ORIGIN_LABEL[(l.data || {}).source === 'app' ? 'app' : originOf((l.data || {}).via)] }, l.data))) };
         }
         if (t === 'SET_PUBLISHED') {
           const ok = await publish(pl.published === true);
@@ -948,7 +1074,7 @@ export default function mount(shell) {
     const regen = (t, c) => setText(followUpDraft(lead, t, c));
     const wa = String(d.phone || '').replace(/\D/g, '');
     const send = () => {
-      if (lead.status === 'new' || !lead.status) void setLeadStatus(lead, { status: 'contacted', contactedAt: new Date().toISOString() });
+      if (lead.status === 'new' || !lead.status) void setStage(lead, 'contacted');
       onDone && onDone();
     };
     return h('div', { className: 'kvcx-fu' },
@@ -972,46 +1098,69 @@ export default function mount(shell) {
     const [filter, setFilter] = useState('open');
     const [who, setWho] = useState('*');
     const [open, setOpen] = useState('');
+    const [noteFor, setNoteFor] = useState('');
+    const [note, setNote] = useState('');
     if (!instanceId) return h('p', { className: 'kvcx-warn' }, 'Abre la app como documento para recibir prospectos.');
-    const list = (l.list || [])
-      .filter((x) => (filter === 'open' ? (x.status || 'new') !== 'archived' : (x.status || 'new') === 'archived'))
-      .filter((x) => who === '*' || String((x.data || {}).for || '') === who);
+    const nowMs = Date.now();
+    const all = (l.list || []).filter((x) => who === '*' || String((x.data || {}).for || '') === who);
+    const isOpen = (x) => OPEN_STAGES.indexOf(x.status || 'new') >= 0;
+    const list = all.filter((x) => (filter === 'open' ? isOpen(x) : filter === 'due' ? !!dueOf(x, nowMs) : filter === 'closed' ? ['converted', 'lost'].indexOf(x.status) >= 0 : x.status === 'archived'));
+    const dueN = all.filter((x) => !!dueOf(x, nowMs)).length;
     const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso || ''; } };
+    const day = (iso) => { try { return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+    const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
     return h('div', { className: 'kvcx-pane' },
-      m.profile.leadForm !== 'on' ? h('p', { className: 'kvcx-warn' }, 'El formulario está apagado (pestaña Canales): nadie puede dejarte sus datos.') : null,
-      m.profile.leadForm === 'on' && !m.published ? h('p', { className: 'kvcx-warn' }, 'Publica la tarjeta para que el formulario reciba prospectos.') : null,
+      m.profile.leadForm !== 'on' ? h('p', { className: 'kvcx-warn' }, 'El formulario está apagado (pestaña Canales): solo llegan los contactos que anotes en la app Android.') : null,
+      !m.published ? h('p', { className: 'kvcx-warn' }, 'Publica la tarjeta para que el formulario y la app Android registren prospectos.') : null,
       h('div', { className: 'kvcx-row kvcx-wrap' },
         h('div', { className: 'kvcx-seg' },
-          h('button', { type: 'button', className: filter === 'open' ? 'kvcx-on' : '', onClick: () => setFilter('open') }, 'Activos'),
-          h('button', { type: 'button', className: filter === 'archived' ? 'kvcx-on' : '', onClick: () => setFilter('archived') }, 'Archivados')),
+          [['open', 'En curso'], ['due', 'Pendientes' + (dueN ? ' (' + dueN + ')' : '')], ['closed', 'Cerrados'], ['archived', 'Archivados']].map(([k, t]) =>
+            h('button', { key: k, type: 'button', className: filter === k ? 'kvcx-on' : '', onClick: () => setFilter(k) }, t))),
         h(MemberFilter, { value: who, onChange: setWho }),
-        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: loadLeads }, 'Actualizar')),
+        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: loadLeads }, 'Actualizar'),
+        all.length ? h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => KVC.download('Prospectos_' + KVC.slug(m.profile.name) + '_' + new Date().toISOString().slice(0, 10) + '.csv', new Blob([leadsCsv(all, memberName)], { type: 'text/csv;charset=utf-8' })) }, 'Exportar CSV') : null),
       l.error ? h('p', { className: 'kvcx-warn' }, l.error) : null,
       !l.loaded ? h('p', { className: 'kvcx-help' }, 'Cargando prospectos…') :
       list.length === 0 ? h('div', { className: 'kvcx-empty' },
-        h('strong', null, filter === 'open' ? 'Aún no hay prospectos' : 'No hay archivados'),
-        h('small', null, 'Cuando alguien escanee tu QR y complete «Déjame tus datos», aparecerá aquí con su nombre, empresa y forma de contacto.')) :
+        h('strong', null, filter === 'open' ? 'Aún no hay prospectos en curso' : filter === 'due' ? 'Nada pendiente: estás al día' : 'No hay nada aquí'),
+        h('small', null, 'Llegan cuando alguien escanea tu QR o acerca su teléfono y completa «Déjame tus datos», y cuando anotas un contacto en la app Android. Cada uno muestra por dónde llegó.')) :
       h('div', { className: 'kvcx-leads' }, list.map((x) => {
         const d = x.data || {};
         const st = x.status || 'new';
-        return h('article', { key: x.id, className: 'kvcx-lead kvcx-lead-' + st },
+        const due = dueOf(x, nowMs);
+        const origin = ORIGIN_LABEL[d.source === 'app' ? 'app' : originOf(d.via)];
+        return h('article', { key: x.id, className: 'kvcx-lead kvcx-lead-' + st + (due ? ' kvcx-lead-due' : '') },
           h('div', { className: 'kvcx-lead-h' },
             h('strong', null, d.name || '(sin nombre)'),
-            h('span', { className: 'kvcx-lead-st' }, st === 'new' ? 'Nuevo' : st === 'converted' ? 'En Clientes' : st === 'contacted' ? 'Contactado' : 'Archivado')),
+            h('select', { className: 'kvcx-stage', value: st, 'aria-label': 'Etapa', onChange: (e) => (e.target.value === 'converted' && st !== 'converted' ? convertLead(x) : setStage(x, e.target.value)) },
+              STAGES.map(([k, t]) => h('option', { key: k, value: k }, t)))),
           d.company ? h('div', { className: 'kvcx-lead-co' }, d.company) : null,
           h('div', { className: 'kvcx-lead-meta' },
             d.email ? h('span', null, d.email) : null,
             d.phone ? h('span', null, d.phone) : null,
             h('span', null, fmt(x.createdAt)), d.lang === 'en' ? h('span', null, 'EN') : null,
+            h('span', { className: 'kvcx-chip kvcx-chip-origin', title: 'Por dónde llegó' }, origin + (d.source === 'app' && d.met ? ' · ' + (MET_LABEL[d.met] || d.met) : '')),
             model.team.length || d.for ? h('span', { className: 'kvcx-chip' }, 'Para: ' + memberName(d.for || '')) : null,
-            d.source && d.source !== 'tarjeta KIMOS' ? h('span', { className: 'kvcx-chip' }, d.source) : null),
+            d.place ? h('span', { className: 'kvcx-chip' }, d.place) : null,
+            d.source && ['tarjeta KIMOS', 'tarjeta', 'app'].indexOf(d.source) < 0 ? h('span', { className: 'kvcx-chip' }, d.source) : null,
+            due ? h('span', { className: 'kvcx-chip kvcx-chip-due' }, due === 'vencido' ? 'Seguimiento vencido (' + day(x.nextAt) + ')' : 'Sin respuesta en 48 h') :
+              x.nextAt && isOpen(x) ? h('span', { className: 'kvcx-chip' }, 'Seguir el ' + day(x.nextAt)) : null),
           d.message ? h('p', { className: 'kvcx-lead-msg' }, d.message) : null,
+          (x.history || []).length ? h('details', { className: 'kvcx-hist' },
+            h('summary', null, 'Historial (' + x.history.length + ')'),
+            h('ul', null, x.history.slice().reverse().map((e, i) => h('li', { key: i }, h('span', null, fmt(e.at)), h('strong', null, STAGE_LABEL[e.stage] || e.stage), e.note ? h('em', null, e.note) : null)))) : null,
+          noteFor === x.id ? h('div', { className: 'kvcx-row kvcx-wrap' },
+            h('input', { className: 'kvcx-input', value: note, placeholder: 'Qué se habló, qué sigue…', maxLength: 300, onChange: (e) => setNote(e.target.value) }),
+            h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-primary', onClick: () => { void setStage(x, st, { note }); setNoteFor(''); setNote(''); } }, 'Guardar nota')) : null,
           h('div', { className: 'kvcx-row kvcx-wrap' },
             h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-primary', onClick: () => setOpen(open === x.id ? '' : x.id) }, open === x.id ? 'Cerrar' : 'Redactar seguimiento'),
+            isOpen(x) ? h('div', { className: 'kvcx-seg kvcx-seg-s', title: 'Próximo seguimiento' },
+              [[1, 'Mañana'], [3, '3 días'], [7, '1 semana']].map(([n, t]) => h('button', { key: n, type: 'button', onClick: () => setStage(x, st, { nextAt: plusDays(n), note: 'Seguimiento: ' + t.toLowerCase() }) }, t))) : null,
+            h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => { setNoteFor(noteFor === x.id ? '' : x.id); setNote(''); } }, 'Nota'),
             st !== 'converted' ? h('button', { type: 'button', className: 'kvcx-btn', onClick: () => convertLead(x) }, 'Pasar a Clientes') : null,
             st !== 'archived'
-              ? h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => setLeadStatus(x, { status: 'archived' }) }, 'Archivar')
-              : h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => setLeadStatus(x, { status: 'new' }) }, 'Restaurar')),
+              ? h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => setStage(x, 'archived') }, 'Archivar')
+              : h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => setStage(x, 'new') }, 'Restaurar')),
           open === x.id ? h(FollowUp, { lead: x, m, onDone: () => setOpen('') }) : null);
       })));
   }
@@ -1126,7 +1275,7 @@ export default function mount(shell) {
     const make = async () => {
       setBusy(true);
       try {
-        const b = await KVC.shareImage(m.profile, { qrUrl: qrTarget(), resolve: resolveAsset });
+        const b = await KVC.shareImage(m.profile, { qrUrl: KVC.withSrc(qrTarget(), 'qr'), resolve: resolveAsset });
         blobRef.current = b;
         setUrl(URL.createObjectURL(b));
       } catch (e) { shell.notify({ level: 'error', text: 'No se pudo crear la imagen: ' + String((e && e.message) || e) }); }
@@ -1142,33 +1291,98 @@ export default function mount(shell) {
         url ? h('button', { type: 'button', className: 'kvcx-btn', onClick: () => KVC.download('compartir_' + KVC.slug(m.profile.name) + '.png', blobRef.current) }, 'Descargar PNG') : null));
   }
 
+  /* Informe descargable: HTML autónomo, listo para imprimir o guardar como PDF. */
+  function reportHtml(st, days, who, recs) {
+    const p = model.profile;
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
+    const period = days ? 'Últimos ' + days + ' días' : 'Todo el historial';
+    const whoT = who === '*' ? 'Todo el equipo' : memberName(who);
+    const maxF = Math.max(1, ...st.funnel.map((f) => f[1]));
+    const rows = ORIGINS.filter(([k]) => { const o = st.origins[k]; return o.opens || o.leads; });
+    const maxC = Math.max(1, ...CHANNELS.map(([k]) => st.clicks[k]));
+    return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>Informe de contactos · ' + esc(p.name) + '</title><style>' +
+      'body{font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;margin:0;background:#f8fafc}main{max-width:860px;margin:0 auto;padding:32px 24px}' +
+      'header{border-bottom:3px solid ' + esc(p.theme.primary) + ';padding-bottom:14px;margin-bottom:20px}h1{margin:0;font-size:24px;color:' + esc(p.theme.ink) + '}h2{font-size:16px;margin:26px 0 10px;color:' + esc(p.theme.ink) + '}' +
+      '.s{color:#64748b}.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.k div{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px}.k b{display:block;font-size:24px;color:' + esc(p.theme.ink) + '}' +
+      '.f{display:grid;grid-template-columns:220px 1fr 60px;gap:8px;align-items:center;margin:6px 0}.bar{height:14px;border-radius:7px;background:' + esc(p.theme.primary) + '}' +
+      'table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef2f7}th{background:#f1f5f9;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#475569}td.n{text-align:right;font-variant-numeric:tabular-nums}' +
+      'ul.r li{margin:6px 0}.due{color:#be123c}footer{margin-top:30px;color:#94a3b8;font-size:12px}@media print{body{background:#fff}main{padding:0}.k div,table{break-inside:avoid}}</style></head><body><main>' +
+      '<header><h1>Informe de contactos y matches</h1><div class="s">' + esc(p.name) + ' · ' + esc(p.company) + ' — ' + esc(whoT) + ' · ' + esc(period) + ' · generado el ' + esc(new Date().toLocaleString('es-CL')) + '</div></header>' +
+      '<div class="k"><div>Aperturas<b>' + st.opens + '</b><span class="s">' + st.mobile + ' desde teléfono</span></div><div>Matches<b>' + st.matches + '</b><span class="s">' + st.conversion + '% de las aperturas</span></div>' +
+      '<div>Contactados<b>' + st.contacted + '</b><span class="s">' + pct(st.contacted, st.matches) + ' de los matches</span></div><div>Clientes<b>' + st.clients + '</b><span class="s">' + pct(st.clients, st.matches) + ' de los matches</span></div></div>' +
+      '<h2>Embudo</h2>' + st.funnel.map((f) => '<div class="f"><span>' + esc(f[0]) + '</span><span><div class="bar" style="width:' + Math.max(1, (f[1] / maxF) * 100) + '%"></div></span><b>' + f[1] + '</b></div>').join('') +
+      '<h2>Por origen (QR, NFC, enlace, app)</h2><table><tr><th>Origen</th><th>Aperturas</th><th>Interactuaron</th><th>Guardaron contacto</th><th>Matches</th><th>Clientes</th><th>Conversión</th></tr>' +
+      (rows.length ? rows.map(([k, label]) => { const o = st.origins[k]; return '<tr><td>' + esc(label) + '</td><td class="n">' + o.opens + '</td><td class="n">' + o.touched + '</td><td class="n">' + o.saved + '</td><td class="n">' + o.leads + '</td><td class="n">' + o.clients + '</td><td class="n">' + pct(o.leads, o.opens) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="s">Sin datos en el periodo.</td></tr>') + '</table>' +
+      (st.goes ? '<p class="s">' + (st.goes === 1 ? '1 escaneo fue de un QR directo a un canal' : st.goes + ' escaneos fueron de QR directos a un canal') + ' (WhatsApp, web, Instagram o LinkedIn).</p>' : '') +
+      '<h2>Canales de contacto tocados</h2><table><tr><th>Canal</th><th>Toques</th><th></th></tr>' + CHANNELS.map(([k, label]) => '<tr><td>' + esc(label) + '</td><td class="n">' + st.clicks[k] + '</td><td><div class="bar" style="width:' + (st.clicks[k] / maxC) * 100 + '%;height:10px"></div></td></tr>').join('') + '</table>' +
+      '<h2>App Android</h2><p>' + st.app.nfc + ' tarjetas entregadas por NFC teléfono a teléfono · ' + st.app.contacts + ' contactos anotados · ' + st.app.shares + ' enlaces compartidos · ' + st.app.tags + ' etiquetas grabadas.</p>' +
+      '<h2>Seguimiento</h2><p>' + STAGES.map(([k, t]) => t + ': <b>' + (st.pipeline[k] || 0) + '</b>').join(' · ') + '</p>' +
+      '<p>Tiempo de respuesta (mediana): <b>' + (st.responseH === null ? '—' : st.responseH + ' h') + '</b></p>' +
+      (st.due.length ? '<p class="due"><b>Pendientes (' + st.due.length + '):</b> ' + st.due.slice(0, 30).map((d) => esc(d.name) + (d.company ? ' (' + esc(d.company) + ')' : '') + ' — ' + esc(d.why)).join('; ') + '</p>' : '<p>Sin seguimientos pendientes.</p>') +
+      '<h2>Recomendaciones</h2><ul class="r">' + recs.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+      '<footer>KIMOS vCard · Una apertura cuenta una vez por visita, sin cookies. Match = persona que recibió tu tarjeta y de la que tienes sus datos (formulario o anotada en la app).</footer></main></body></html>';
+  }
+
   function StatsPane({ l, m }) {
     const [days, setDays] = useState(30);
     const [who, setWho] = useState('*');
     useEffect(() => { void loadLeads(); }, []);
     const st = summarize(l.visits, l.list, days, undefined, who);
+    const recs = insights(st);
     const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
     const maxC = Math.max(1, ...CHANNELS.map(([k]) => st.clicks[k]));
-    const maxD = Math.max(1, ...st.daily.map((d) => d.opens));
+    const maxD = Math.max(1, ...st.daily.map((d) => Math.max(d.opens, d.leads)));
+    const maxF = Math.max(1, ...st.funnel.map((f) => f[1]));
     const kpi = (label, value, sub) => h('div', { className: 'kvcx-kpi' }, h('span', null, label), h('strong', null, String(value)), sub ? h('small', null, sub) : null);
     const refs = Object.keys(st.refs).sort((a, b) => st.refs[b] - st.refs[a]).slice(0, 5);
+    const rows = ORIGINS.filter(([k]) => st.origins[k].opens || st.origins[k].leads);
     const W = 560, H = 120, bw = W / st.daily.length;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const whoSlug = who === '*' ? 'equipo' : KVC.slug(memberName(who));
     return h('div', { className: 'kvcx-pane' },
-      m.profile.stats !== 'on' ? h('p', { className: 'kvcx-warn' }, 'La medición está apagada (pestaña Canales).') : null,
+      m.profile.stats !== 'on' ? h('p', { className: 'kvcx-warn' }, 'La medición está apagada (pestaña Canales): solo se ven los prospectos.') : null,
       !m.published ? h('p', { className: 'kvcx-warn' }, 'Publica la tarjeta para empezar a medir.') : null,
       h('div', { className: 'kvcx-row kvcx-wrap' },
         h('div', { className: 'kvcx-seg' }, [[7, '7 días'], [30, '30 días'], [90, '90 días'], [0, 'Todo']].map(([d, t]) =>
           h('button', { key: t, type: 'button', className: days === d ? 'kvcx-on' : '', onClick: () => setDays(d) }, t))),
         h(MemberFilter, { value: who, onChange: setWho }),
-        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: loadLeads }, 'Actualizar')),
+        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: loadLeads }, 'Actualizar'),
+        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-primary', onClick: () => KVC.download('Informe_contactos_' + whoSlug + '_' + stamp + '.html', new Blob([reportHtml(st, days, who, recs)], { type: 'text/html;charset=utf-8' })) }, 'Descargar informe'),
+        h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => KVC.download('Contactos_' + whoSlug + '_' + stamp + '.csv', new Blob([leadsCsv((l.list || []).filter((x) => who === '*' || String((x.data || {}).for || '') === who), memberName)], { type: 'text/csv;charset=utf-8' })) }, 'CSV')),
       h('div', { className: 'kvcx-kpis' },
         kpi('Aperturas', st.opens, st.mobile ? pct(st.mobile, st.opens) + '% desde el teléfono' : null),
-        kpi('Toques en canales', st.totalClicks, st.opens ? pct(st.touched, st.opens) + '% de las visitas tocó alguno' : null),
-        kpi('Contactos guardados', st.saved, '.vcf descargados'),
-        kpi('Prospectos', st.leads, st.opens ? st.conversion + '% de las aperturas' : null)),
-      st.opens === 0 && st.totalClicks === 0 ? h('div', { className: 'kvcx-empty' },
-        h('strong', null, 'Aún no hay visitas en este periodo'),
-        h('small', null, 'Cada vez que alguien abra tu tarjeta (escaneando el QR o desde el enlace) se suma aquí, junto con los canales que toque.')) : null,
+        kpi('Matches', st.matches, st.opens ? st.conversion + '% de las aperturas' : 'personas de las que tienes los datos'),
+        kpi('Contactados', st.contacted, st.matches ? pct(st.contacted, st.matches) + '% de los matches' : null),
+        kpi('Clientes', st.clients, st.matches ? pct(st.clients, st.matches) + '% de los matches' : null)),
+      st.opens === 0 && st.matches === 0 ? h('div', { className: 'kvcx-empty' },
+        h('strong', null, 'Aún no hay actividad en este periodo'),
+        h('small', null, 'Cada vez que alguien abra tu tarjeta (QR, NFC o enlace), toque un canal, deje sus datos o lo anotes en la app Android, se suma aquí con su origen.')) : null,
+      h('section', { className: 'kvcx-chart kvcx-reco' },
+        h('h4', null, 'Recomendaciones'),
+        h('ul', null, recs.map((r, i) => h('li', { key: i }, r)))),
+      h('section', { className: 'kvcx-chart' },
+        h('h4', null, 'Embudo: de la apertura al cliente'),
+        h('div', { className: 'kvcx-bars' }, st.funnel.map(([label, v], i) =>
+          h('div', { key: label, className: 'kvcx-bar-row' },
+            h('span', { className: 'kvcx-bar-l kvcx-bar-lw' }, label),
+            h('span', { className: 'kvcx-bar-t' }, h('span', { className: 'kvcx-bar-f' + (i === 2 ? ' kvcx-bar-wa' : ''), style: { width: (v / maxF) * 100 + '%' } })),
+            h('span', { className: 'kvcx-bar-v' }, String(v)))))),
+      h('section', { className: 'kvcx-chart' },
+        h('h4', null, 'Por origen: QR, NFC, enlace y app'),
+        rows.length ? h('table', { className: 'kvcx-table' },
+          h('thead', null, h('tr', null, ['Origen', 'Aperturas', 'Interactuaron', 'Guardaron', 'Matches', 'Clientes', 'Conversión'].map((t) => h('th', { key: t }, t)))),
+          h('tbody', null, rows.map(([k, label]) => {
+            const o = st.origins[k];
+            return h('tr', { key: k || 'directo' }, h('td', null, label), h('td', null, o.opens), h('td', null, o.touched), h('td', null, o.saved), h('td', null, h('strong', null, o.leads)), h('td', null, o.clients), h('td', null, o.opens ? pct(o.leads, o.opens) + '%' : '—'));
+          }))) : h('p', { className: 'kvcx-help' }, 'Sin datos en el periodo.'),
+        h('p', { className: 'kvcx-help' }, 'Cada QR y enlace lleva su origen: el de tu pantalla, el del PDF, el del fondo de bloqueo, el de la app o widget, la etiqueta NFC y el teléfono a teléfono.' + (st.goes ? ' ' + (st.goes === 1 ? '1 escaneo fue de un QR directo a un canal.' : st.goes + ' escaneos fueron de QR directos a un canal.') : ''))),
+      h('section', { className: 'kvcx-chart' },
+        h('h4', null, 'Seguimiento'),
+        h('div', { className: 'kvcx-stages' }, STAGES.map(([k, t]) => h('div', { key: k, className: 'kvcx-stage-k kvcx-lead-' + k }, h('span', null, t), h('strong', null, String(st.pipeline[k] || 0))))),
+        h('p', { className: 'kvcx-help' }, 'Tiempo de respuesta (mediana): ' + (st.responseH === null ? '— (marca como Contactado a quien escribas)' : st.responseH + ' h') + '.'),
+        st.due.length ? h('ul', { className: 'kvcx-refs kvcx-due' }, st.due.slice(0, 8).map((d) => h('li', { key: d.id }, h('span', null, d.name + (d.company ? ' · ' + d.company : '')), h('strong', null, d.why)))) : h('p', { className: 'kvcx-help' }, 'Sin seguimientos pendientes.')),
       h('section', { className: 'kvcx-chart' },
         h('h4', null, 'Toques por canal'),
         h('div', { className: 'kvcx-bars' }, CHANNELS.map(([k, label]) =>
@@ -1177,27 +1391,29 @@ export default function mount(shell) {
             h('span', { className: 'kvcx-bar-t' }, h('span', { className: 'kvcx-bar-f' + (k === 'whatsapp' ? ' kvcx-bar-wa' : ''), style: { width: (st.clicks[k] / maxC) * 100 + '%' } })),
             h('span', { className: 'kvcx-bar-v' }, String(st.clicks[k])))))),
       h('section', { className: 'kvcx-chart' },
-        h('h4', null, 'Aperturas por día · últimos ' + (days || 30) + ' días'),
+        h('h4', null, 'Aperturas y matches por día · últimos ' + (days || 30) + ' días'),
         h('div', { className: 'kvcx-days' },
-          h('svg', { viewBox: '0 0 ' + W + ' ' + (H + 18), preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Aperturas por día' },
+          h('svg', { viewBox: '0 0 ' + W + ' ' + (H + 18), preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Aperturas y matches por día' },
             h('line', { x1: 0, x2: W, y1: H, y2: H, className: 'kvcx-axis' }),
             st.daily.map((d, i) => {
-              const hh = (d.opens / maxD) * (H - 8);
-              return h('rect', { key: d.day, x: i * bw + bw * 0.15, y: H - hh, width: Math.max(1, bw * 0.7), height: Math.max(d.opens ? 2 : 0, hh), rx: 2, className: 'kvcx-day' },
-                h('title', null, d.day + ': ' + d.opens));
+              const hh = (d.opens / maxD) * (H - 8), hl = (d.leads / maxD) * (H - 8);
+              return h('g', { key: d.day },
+                h('rect', { x: i * bw + bw * 0.15, y: H - hh, width: Math.max(1, bw * 0.7), height: Math.max(d.opens ? 2 : 0, hh), rx: 2, className: 'kvcx-day' },
+                  h('title', null, d.day + ': ' + d.opens + ' aperturas, ' + d.leads + ' matches')),
+                d.leads ? h('rect', { x: i * bw + bw * 0.3, y: H - hl, width: Math.max(1, bw * 0.4), height: Math.max(2, hl), rx: 2, className: 'kvcx-day-lead' }) : null);
             }),
             h('text', { x: 0, y: H + 14, className: 'kvcx-axis-t' }, st.daily[0] ? st.daily[0].day.slice(5) : ''),
             h('text', { x: W, y: H + 14, textAnchor: 'end', className: 'kvcx-axis-t' }, st.daily.length ? st.daily[st.daily.length - 1].day.slice(5) : ''),
             h('text', { x: 4, y: 12, className: 'kvcx-axis-t' }, 'máx. ' + maxD)))),
       h('div', { className: 'kvcx-kpis' },
-        kpi('Por NFC', st.nfc, st.opens ? pct(st.nfc, st.opens) + '% de las aperturas' : 'toques con la tarjeta NFC'),
-        kpi('En inglés', st.opens ? pct(st.en, st.opens) + '%' : '—', st.en + ' aperturas'),
-        kpi('Compartida', st.shared, 'veces desde la tarjeta'),
-        kpi('QR descargado', st.qr, 'PNG desde la tarjeta')),
+        kpi('NFC', st.nfc, st.opens ? pct(st.nfc, st.opens) + '% de las aperturas' : 'etiqueta o teléfono'),
+        kpi('Entregas desde la app', st.app.nfc, st.app.contacts + ' contactos anotados'),
+        kpi('Contactos guardados', st.saved, '.vcf descargados'),
+        kpi('En inglés', st.opens ? pct(st.en, st.opens) + '%' : '—', st.en + ' aperturas')),
       refs.length ? h('section', { className: 'kvcx-chart' },
-        h('h4', null, 'De dónde llegan'),
+        h('h4', null, 'Sitios desde donde llegan'),
         h('ul', { className: 'kvcx-refs' }, refs.map((r) => h('li', { key: r }, h('span', null, r), h('strong', null, String(st.refs[r])))))) : null,
-      h('p', { className: 'kvcx-help' }, 'Una apertura cuenta una vez por visita. «Directo o QR» incluye los escaneos y los enlaces abiertos desde WhatsApp, que no informan su origen.'));
+      h('p', { className: 'kvcx-help' }, 'Una apertura cuenta una vez por visita, sin cookies. Match = persona que recibió tu tarjeta y de la que tienes sus datos (dejó el formulario o la anotaste en la app). «Descargar informe» crea un HTML listo para imprimir o guardar como PDF.'));
   }
 
   /* ── NFC (v2.1) ──
@@ -1249,7 +1465,7 @@ export default function mount(shell) {
         h('div', { className: 'kvcx-row kvcx-wrap' },
           h('button', { type: 'button', className: 'kvcx-btn', onClick: () => copy(writeUrl, 'Enlace para NFC copiado') }, 'Copiar enlace (para NFC Tools)'),
           h('button', { type: 'button', className: 'kvcx-btn kvcx-btn-ghost', onClick: () => copy(vcf, 'Contacto copiado') }, 'Copiar contacto (vCard, ' + vcfBytes + ' bytes)')),
-        h('small', { className: 'kvcx-help' }, 'Lleva «src=nfc»: en Medición verás cuántas veces abrieron tu tarjeta acercando el teléfono a la etiqueta.')) : null,
+        h('small', { className: 'kvcx-help' }, 'Lleva «src=nfc»: en Informe verás cuántas veces abrieron tu tarjeta acercando el teléfono a la etiqueta.')) : null,
       h('div', { className: 'kvcx-share' },
         h('div', null,
           h('strong', null, 'Tu QR en la pantalla de bloqueo'),
@@ -1391,9 +1607,10 @@ export default function mount(shell) {
             h('button', { type: 'button', className: u.device === 'mobile' ? 'kvcx-on' : '', onClick: () => setUi({ device: 'mobile' }) }, 'Móvil'),
             h('button', { type: 'button', className: u.device === 'desktop' ? 'kvcx-on' : '', onClick: () => setUi({ device: 'desktop' }) }, 'Escritorio')))),
       u.error ? h('div', { className: 'kvcx-error' }, u.error, h('button', { type: 'button', onClick: () => setUi({ error: '' }) }, '×')) : null,
-      h('div', { className: 'kvcx-body' },
+      // Prospectos e Informe usan todo el ancho: tablas y gráficos no caben junto a la vista previa.
+      h('div', { className: 'kvcx-body' + (u.tab === 'medicion' || u.tab === 'prospectos' ? ' kvcx-body-wide' : '') },
         h('section', { className: 'kvcx-editor' }, m.loaded ? pane : h('p', { className: 'kvcx-help' }, 'Cargando…')),
-        h('section', { className: 'kvcx-preview' },
+        u.tab === 'medicion' || u.tab === 'prospectos' ? null : h('section', { className: 'kvcx-preview' },
           h('div', { className: 'kvcx-preview-k' }, 'Así la verá quien escanee tu QR'),
           u.previewMember && m.team.find((x) => x.key === u.previewMember)
             ? h('div', { className: 'kvcx-preview-who' }, 'Tarjeta de ' + memberName(u.previewMember) + ' · ',

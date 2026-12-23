@@ -2311,7 +2311,7 @@ var qrcode = function() {
   var ICONS = {"whatsapp":{"fill":true,"els":[["path",{"d":"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"}]]},"linkedin":{"fill":true,"els":[["path",{"d":"M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"}]]},"instagram":{"fill":true,"els":[["path",{"d":"M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"}]]},"mail":{"fill":false,"els":[["rect",{"width":"20","height":"16","x":"2","y":"4","rx":"2"}],["path",{"d":"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"}]]},"globe":{"fill":false,"els":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"}],["path",{"d":"M2 12h20"}]]},"phone":{"fill":false,"els":[["path",{"d":"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"}]]},"map-pin":{"fill":false,"els":[["path",{"d":"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"}],["circle",{"cx":"12","cy":"10","r":"3"}]]},"user-plus":{"fill":false,"els":[["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["line",{"x1":"19","x2":"19","y1":"8","y2":"14"}],["line",{"x1":"22","x2":"16","y1":"11","y2":"11"}]]},"share-2":{"fill":false,"els":[["circle",{"cx":"18","cy":"5","r":"3"}],["circle",{"cx":"6","cy":"12","r":"3"}],["circle",{"cx":"18","cy":"19","r":"3"}],["line",{"x1":"8.59","x2":"15.42","y1":"13.51","y2":"17.49"}],["line",{"x1":"15.41","x2":"8.59","y1":"6.51","y2":"10.49"}]]},"download":{"fill":false,"els":[["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"7 10 12 15 17 10"}],["line",{"x1":"12","x2":"12","y1":"15","y2":"3"}]]},"check":{"fill":false,"els":[["path",{"d":"M20 6 9 17l-5-5"}]]},"qr-code":{"fill":false,"els":[["rect",{"width":"5","height":"5","x":"3","y":"3","rx":"1"}],["rect",{"width":"5","height":"5","x":"16","y":"3","rx":"1"}],["rect",{"width":"5","height":"5","x":"3","y":"16","rx":"1"}],["path",{"d":"M21 16h-3a2 2 0 0 0-2 2v3"}],["path",{"d":"M21 21v.01"}],["path",{"d":"M12 7v3a2 2 0 0 1-2 2H7"}],["path",{"d":"M3 12h.01"}],["path",{"d":"M12 3h.01"}],["path",{"d":"M12 16v.01"}],["path",{"d":"M16 12h1"}],["path",{"d":"M21 12v.01"}],["path",{"d":"M12 21v-1"}]]},"chevron-right":{"fill":false,"els":[["path",{"d":"m9 18 6-6-6-6"}]]},"copy":{"fill":false,"els":[["rect",{"width":"14","height":"14","x":"8","y":"8","rx":"2","ry":"2"}],["path",{"d":"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"}]]},"moon":{"fill":false,"els":[["path",{"d":"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}]]},"sun":{"fill":false,"els":[["circle",{"cx":"12","cy":"12","r":"4"}],["path",{"d":"M12 2v2"}],["path",{"d":"M12 20v2"}],["path",{"d":"m4.93 4.93 1.41 1.41"}],["path",{"d":"m17.66 17.66 1.41 1.41"}],["path",{"d":"M2 12h2"}],["path",{"d":"M20 12h2"}],["path",{"d":"m6.34 17.66-1.41 1.41"}],["path",{"d":"m19.07 4.93-1.41 1.41"}]]},"contact":{"fill":false,"els":[["path",{"d":"M16 2v2"}],["path",{"d":"M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"}],["path",{"d":"M8 2v2"}],["circle",{"cx":"12","cy":"11","r":"3"}],["rect",{"x":"3","y":"4","width":"18","height":"18","rx":"2"}]]},"id-card":{"fill":false,"els":[["path",{"d":"M16 10h2"}],["path",{"d":"M16 14h2"}],["path",{"d":"M6.17 15a3 3 0 0 1 5.66 0"}],["circle",{"cx":"9","cy":"11","r":"2"}],["rect",{"x":"2","y":"5","width":"20","height":"14","rx":"2"}]]},"rotate-cw":{"fill":false,"els":[["path",{"d":"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}]]},"repeat":{"fill":false,"els":[["path",{"d":"m17 2 4 4-4 4"}],["path",{"d":"M3 11v-1a4 4 0 0 1 4-4h14"}],["path",{"d":"m7 22-4-4 4-4"}],["path",{"d":"M21 13v1a4 4 0 0 1-4 4H3"}]]},"printer":{"fill":false,"els":[["path",{"d":"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"}],["path",{"d":"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"}],["rect",{"x":"6","y":"14","width":"12","height":"8","rx":"1"}]]},"nfc":{"fill":false,"els":[["path",{"d":"M6 8.32a7.43 7.43 0 0 1 0 7.36"}],["path",{"d":"M9.46 6.21a11.76 11.76 0 0 1 0 11.58"}],["path",{"d":"M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"}],["path",{"d":"M16.37 2a20.16 20.16 0 0 1 0 20"}]]},"upload":{"fill":false,"els":[["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"17 8 12 3 7 8"}],["line",{"x1":"12","x2":"12","y1":"3","y2":"15"}]]},"link":{"fill":false,"els":[["path",{"d":"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}],["path",{"d":"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]]},"external-link":{"fill":false,"els":[["path",{"d":"M15 3h6v6"}],["path",{"d":"M10 14 21 3"}],["path",{"d":"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"}]]},"smartphone":{"fill":false,"els":[["rect",{"width":"14","height":"20","x":"5","y":"2","rx":"2","ry":"2"}],["path",{"d":"M12 18h.01"}]]},"monitor":{"fill":false,"els":[["rect",{"width":"20","height":"14","x":"2","y":"3","rx":"2"}],["line",{"x1":"8","x2":"16","y1":"21","y2":"21"}],["line",{"x1":"12","x2":"12","y1":"17","y2":"21"}]]},"eye":{"fill":false,"els":[["path",{"d":"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"}],["circle",{"cx":"12","cy":"12","r":"3"}]]},"file-code":{"fill":false,"els":[["path",{"d":"M10 12.5 8 15l2 2.5"}],["path",{"d":"m14 12.5 2 2.5-2 2.5"}],["path",{"d":"M14 2v4a2 2 0 0 0 2 2h4"}],["path",{"d":"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"}]]},"trash-2":{"fill":false,"els":[["path",{"d":"M3 6h18"}],["path",{"d":"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"}],["path",{"d":"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"}],["line",{"x1":"10","x2":"10","y1":"11","y2":"17"}],["line",{"x1":"14","x2":"14","y1":"11","y2":"17"}]]},"image":{"fill":false,"els":[["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2","ry":"2"}],["circle",{"cx":"9","cy":"9","r":"2"}],["path",{"d":"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"}]]},"send":{"fill":false,"els":[["path",{"d":"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"}],["path",{"d":"m21.854 2.147-10.94 10.939"}]]},"wallet":{"fill":false,"els":[["path",{"d":"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"}],["path",{"d":"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"}]]},"users":{"fill":false,"els":[["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["path",{"d":"M22 21v-2a4 4 0 0 0-3-3.87"}],["path",{"d":"M16 3.13a4 4 0 0 1 0 7.75"}]]},"sparkles":{"fill":false,"els":[["path",{"d":"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"}],["path",{"d":"M20 3v4"}],["path",{"d":"M22 5h-4"}],["path",{"d":"M4 17v2"}],["path",{"d":"M5 18H3"}]]},"bell":{"fill":false,"els":[["path",{"d":"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"}],["path",{"d":"M10.3 21a1.94 1.94 0 0 0 3.4 0"}]]},"lock":{"fill":false,"els":[["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]]}};
 
   var SVGNS = 'http://www.w3.org/2000/svg';
-  var VERSION = "2.3.0";
+  var VERSION = "2.4.0";
 
   /* ── Perfil por defecto: Bryan Valdes Ch. · FIGIT.ai ────────────────── */
   var DEFAULT_PROFILE = {
@@ -2407,6 +2407,8 @@ var qrcode = function() {
   var EN = {
    "Actual": "Reset",
    "Al escanear se abre directamente ": "Scanning opens ",
+   "Al escanear se abre ": "Scanning opens ",
+   " (pasa un instante por tu tarjeta para contarlo en el Informe).": " (it briefly passes through your card so the scan is counted in the Report).",
    "Al escanear se abre tu tarjeta digital con todos tus canales.": "Scanning opens the digital card with every contact channel.",
    "Apunta la cámara de cualquier teléfono para abrir instantáneamente la tarjeta virtual y canales de contacto.": "Point any phone camera here to instantly open the digital card and contact channels.",
    "Cambiar tema": "Toggle theme",
@@ -2767,6 +2769,19 @@ var qrcode = function() {
   /* Un QR solo vale si abre algo REAL en otro teléfono: https público.
      Se rechazan blob:, file:, data:, localhost y redes locales, que en la
      pantalla de quien lo genera funcionan y en la cámara de otro no. */
+  /* ── Origen (v2.4) ──
+     Cada QR y cada enlace lleva ?src= con el lugar donde se mostró (qr, pdf,
+     lock, link, nfc, app-nfc, app-qr): el Informe atribuye a cada origen
+     sus aperturas, toques y prospectos. */
+  function stripTrack(u) {
+    return String(u || '').replace(/([?&])(src|go|app|nfc)=[^&#]*&?/g, '$1').replace(/[?&]$/, '').replace(/\?&/, '?');
+  }
+  function withSrc(u, src) {
+    if (!/^https?:\/\//i.test(u || '') || !src) return u;
+    var c = stripTrack(u);
+    return c + (c.indexOf('?') >= 0 ? '&' : '?') + 'src=' + encodeURIComponent(src);
+  }
+
   function checkQrUrl(u) {
     var s = str(u, 2000);
     if (!s) return { ok: false, reason: 'Falta el enlace de destino.' };
@@ -2996,7 +3011,13 @@ var qrcode = function() {
     var R = function (s) { return resolveImg(s, opts.resolve); };
     var here = typeof location !== 'undefined' ? location.href.split('#')[0] : '';
     var baseQr = [opts.qrUrl, p.publicUrl, here, links(p).website].filter(function (u) { return u && checkQrUrl(u).ok; })[0] || 'https://figit.ai';
-    var qrUrl = baseQr;
+    // ¿El QR abre la tarjeta? (Si cae al sitio web, no se marca el origen.)
+    var isCard = baseQr !== links(p).website && baseQr !== 'https://figit.ai';
+    baseQr = stripTrack(baseQr);
+    var tagged = function (src) { return isCard ? withSrc(baseQr, src) : baseQr; };
+    var qrCard = tagged(opts.qrSrc || 'qr');
+    var linkUrl = tagged('link');
+    var qrUrl = qrCard;
     var ch = channels(p, lang);
     var L = links(p, lang);
     var dark = false;
@@ -3007,6 +3028,7 @@ var qrcode = function() {
     var canNfc = typeof window !== 'undefined' && 'NDEFReader' in window && !opts.preview;
     // Origen de la visita: ?src=nfc lo graban las etiquetas NFC; sirve para Medición.
     var srcTag = String(opts.src || qs.get('src') || '').replace(/[^\w-]/g, '').slice(0, 20);
+    var goKey = ['whatsapp', 'website', 'instagram', 'linkedin', 'email', 'phone', 'maps'].indexOf(qs.get('go') || '') >= 0 ? qs.get('go') : '';
     var view = ['card', 'qr', 'nfc'].indexOf(opts.view) >= 0 ? opts.view : (nfcOn ? 'nfc' : 'hub');
     var cleanups = [];
 
@@ -3042,7 +3064,7 @@ var qrcode = function() {
     }
     function lockPng(device) {
       track('qr');
-      lockscreenImage(profile, { device: device, qrUrl: baseQr, resolve: opts.resolve, lang: lang })
+      lockscreenImage(profile, { device: device, qrUrl: tagged('lock'), resolve: opts.resolve, lang: lang })
         .then(function (b) { download('Fondo_QR_' + device + '_' + slug(p.name) + '.png', b); toast(_('Fondo listo: ponlo como pantalla de bloqueo desde la galería.')); })
         .catch(function () { toast(_('No se pudo generar el PNG')); });
     }
@@ -3054,7 +3076,7 @@ var qrcode = function() {
     }
     function onShare() {
       track('share');
-      var data = { title: p.name + ' · ' + p.company, text: _('Te comparto mi tarjeta de contacto digital.'), url: qrUrl };
+      var data = { title: p.name + ' · ' + p.company, text: _('Te comparto mi tarjeta de contacto digital.'), url: linkUrl };
       if (navigator.share && !opts.preview) { navigator.share(data).catch(function () { }); return; }
       openModal(shareModal());
     }
@@ -3070,7 +3092,7 @@ var qrcode = function() {
       modalHost.replaceChildren(back);
     }
     function shareModal() {
-      var msg = _('Hola, te comparto la tarjeta digital de ') + p.name + ' (' + p.title + ', ' + p.company + '): ' + qrUrl;
+      var msg = _('Hola, te comparto la tarjeta digital de ') + p.name + ' (' + p.title + ', ' + p.company + '): ' + linkUrl;
       var opt = function (href, icn, cls, label) {
         return a(href, 'kvc-share-opt ' + cls, null, [h('span', { class: 'kvc-share-ic' }, icon(icn)), h('span', { text: label })]);
       };
@@ -3079,13 +3101,13 @@ var qrcode = function() {
         h('p', { class: 'kvc-modal-s', text: _('Envía tu tarjeta digital por el canal que prefieras.') }),
         h('div', { class: 'kvc-share-grid' },
           opt('https://wa.me/?text=' + encodeURIComponent(msg), 'whatsapp', 'kvc-c-whatsapp', 'WhatsApp'),
-          opt('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(qrUrl), 'linkedin', 'kvc-c-linkedin', 'LinkedIn'),
+          opt('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(linkUrl), 'linkedin', 'kvc-c-linkedin', 'LinkedIn'),
           opt('mailto:?subject=' + encodeURIComponent(_('Tarjeta digital · ') + p.name) + '&body=' + encodeURIComponent(msg), 'mail', 'kvc-c-email', _('Correo')),
           h('button', { type: 'button', class: 'kvc-share-opt kvc-c-qr', on: { click: function () { modalHost.replaceChildren(); setView('qr'); } } },
             h('span', { class: 'kvc-share-ic' }, icon('qr-code')), h('span', { text: _('Código QR') }))),
         h('div', { class: 'kvc-copy' },
-          h('input', { class: 'kvc-input', value: qrUrl, readonly: true, 'aria-label': _('Enlace de la tarjeta') }),
-          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(qrUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar') }))));
+          h('input', { class: 'kvc-input', value: linkUrl, readonly: true, 'aria-label': _('Enlace de la tarjeta') }),
+          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(linkUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar') }))));
     }
     var installEvt = null;
     function onBip(e) { e.preventDefault(); installEvt = e; }
@@ -3245,7 +3267,7 @@ var qrcode = function() {
         ref: (typeof document !== 'undefined' && document.referrer ? String(document.referrer).split('/')[2] || '' : '').slice(0, 80),
         mobile: /Mobi|Android|iPhone/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? '1' : '0',
         m: (opts.member && opts.member.key) || '',
-        src: srcTag
+        src: srcTag, go: goKey
       });
       stats.sent = true; stats.dirty = false; stats.clicks = []; stats.saved = 0; stats.shared = 0; stats.qr = 0; stats.lead = '';
       try {
@@ -3262,6 +3284,13 @@ var qrcode = function() {
       // Quien abre y se queda mirando sin cambiar de app también cuenta.
       var firstT = setTimeout(function () { if (!stats.sent) flushStats(true); }, 15000);
       cleanups.push(function () { clearTimeout(firstT); });
+    }
+    // QR directo a un canal (…?go=whatsapp): se cuenta y se abre el canal.
+    if (goKey && L[goKey] && !opts.preview && typeof location !== 'undefined') {
+      track(goKey);
+      flushStats(true);
+      var goT = setTimeout(function () { try { location.replace(L[goKey]); } catch (e) { /* queda la tarjeta */ } }, 150);
+      cleanups.push(function () { clearTimeout(goT); });
     }
 
     /* «Déjame tus datos» (v1.2). Con gateway (tarjeta publicada en KIMOS) el
@@ -3450,11 +3479,15 @@ var qrcode = function() {
     var urlMsg = h('small', { class: 'kvc-field-err' });
     // Destinos sugeridos: todos son enlaces https reales que abren el canal
     // directamente al escanear. La tarjeta digital es el destino por defecto.
-    var dests = [{ key: 'card', icon: 'contact', label: _('Tarjeta digital'), url: baseQr }];
-    if (L.whatsapp) dests.push({ key: 'whatsapp', icon: 'whatsapp', label: 'WhatsApp', url: L.whatsapp });
-    if (L.website) dests.push({ key: 'website', icon: 'globe', label: _('Sitio web'), url: L.website });
-    if (L.instagram) dests.push({ key: 'instagram', icon: 'instagram', label: 'Instagram', url: L.instagram });
-    if (L.linkedin) dests.push({ key: 'linkedin', icon: 'linkedin', label: 'LinkedIn', url: L.linkedin });
+    // Con medición activa, los QR a un canal pasan un instante por la tarjeta
+    // (…?go=whatsapp&src=qr): se cuenta el escaneo y se abre el canal.
+    var measured = !!opts.statsEndpoint && isCard && /^https?:\/\//.test(baseQr);
+    var via = function (k) { return measured ? baseQr + (baseQr.indexOf('?') >= 0 ? '&' : '?') + 'go=' + k + '&src=' + (opts.qrSrc || 'qr') : L[k]; };
+    var dests = [{ key: 'card', icon: 'contact', label: _('Tarjeta digital'), url: qrCard }];
+    if (L.whatsapp) dests.push({ key: 'whatsapp', icon: 'whatsapp', label: 'WhatsApp', url: via('whatsapp') });
+    if (L.website) dests.push({ key: 'website', icon: 'globe', label: _('Sitio web'), url: via('website') });
+    if (L.instagram) dests.push({ key: 'instagram', icon: 'instagram', label: 'Instagram', url: via('instagram') });
+    if (L.linkedin) dests.push({ key: 'linkedin', icon: 'linkedin', label: 'LinkedIn', url: via('linkedin') });
     if (p.name && (p.phone || p.email)) dests.push({ key: 'vcard', icon: 'user-plus', label: _('Contacto sin internet'), url: vcardLite(p) });
     var destBtns = [];
     var destHint = h('small', { class: 'kvc-dest-hint' });
@@ -3464,6 +3497,7 @@ var qrcode = function() {
       destHint.textContent = !cur ? _('Destino personalizado.')
         : cur.key === 'card' ? _('Al escanear se abre tu tarjeta digital con todos tus canales.')
         : cur.key === 'vcard' ? _('El contacto va dentro del QR: se guarda en la agenda sin conexión.')
+        : measured ? _('Al escanear se abre ') + cur.label + _(' (pasa un instante por tu tarjeta para contarlo en el Informe).')
         : _('Al escanear se abre directamente ') + cur.label + '.';
     }
     function setDest(u) {
@@ -3480,9 +3514,9 @@ var qrcode = function() {
     }));
     urlInput.addEventListener('input', function () {
       var v = urlInput.value.trim();
-      var c = checkQrUrl(v || baseQr);
+      var c = checkQrUrl(v || qrCard);
       urlMsg.textContent = c.ok ? (c.warn || '') : c.reason + _(' El QR sigue apuntando a ') + qrUrl;
-      if (c.ok) { qrUrl = v || baseQr; paintQr(); }
+      if (c.ok) { qrUrl = v || qrCard; paintQr(); }
       markDest();
     });
     markDest();
@@ -3497,7 +3531,7 @@ var qrcode = function() {
           h('label', null, h('span', { text: _('Enlace de Destino del QR:') }), h('em', { text: '100% Dinámico' })),
           destRow,
           h('div', { class: 'kvc-field-row' }, urlInput,
-            h('button', { type: 'button', class: 'kvc-reset', title: _('Volver a la tarjeta digital'), on: { click: function () { setDest(baseQr); } } }, _('Actual'))),
+            h('button', { type: 'button', class: 'kvc-reset', title: _('Volver a la tarjeta digital'), on: { click: function () { setDest(qrCard); } } }, _('Actual'))),
           destHint,
           urlMsg,
           h('small', { text: _('Puedes personalizar el enlace a tu propio dominio si lo requieres. Solo se aceptan direcciones https:// públicas.') })),
@@ -3516,8 +3550,7 @@ var qrcode = function() {
        iPhone se graba con la app NFC Tools pegando el mismo enlace. */
     var nfcView = null;
     if (nfcOn) {
-      var withSrc = function (u) { return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'src=nfc'; };
-      var nfcCard = withSrc(baseQr.replace(/([?&])nfc=1&?/, '$1').replace(/[?&]$/, ''));
+      var nfcCard = withSrc(baseQr, 'nfc');
       var payloads = [
         { key: 'card', icon: 'contact', label: _('Mi página de perfil'), sub: _('Abre tu tarjeta con todos tus canales. Recomendado.'), type: 'url', value: nfcCard }
       ];
@@ -3942,6 +3975,8 @@ var qrcode = function() {
     h: h,
     icon: icon,
     checkQrUrl: checkQrUrl,
+    stripTrack: stripTrack,
+    withSrc: withSrc,
     qrSvg: qrSvg,
     qrPng: qrPng,
     saveVcf: saveVcf,

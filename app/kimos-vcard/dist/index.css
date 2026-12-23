@@ -12,6 +12,8 @@
   --vx-paper: #FFFFFF; /* papel blanco: logos y QR se leen siempre sobre blanco */
   --vx-ok: #059669;
   --vx-err: #DC2626;
+  --vx-stage-contacted: #0EA5E9;
+  --vx-stage-meeting: #8B5CF6;
   --vx-radius: var(--radius, .75rem);
   height: 100%;
   min-height: 0;
@@ -199,3 +201,37 @@
 .kimos-vcard .kvcx-nfc-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 12.5px; }
 .kimos-vcard .kvcx-compare { display: grid; gap: 6px; padding: 12px; border-radius: var(--vx-radius); background: var(--vx-glass); border: 1px solid var(--vx-border); font-size: 12.5px; }
 .kimos-vcard .kvcx-compare ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+
+/* ── Informe y seguimiento (v2.4) ── */
+.kimos-vcard .kvcx-stage { font: inherit; font-size: 11px; font-weight: 700; color: var(--vx-fg); background: var(--vx-input); border: 1px solid var(--vx-border); border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.kimos-vcard .kvcx-lead-contacted { border-left: 3px solid var(--vx-stage-contacted); }
+.kimos-vcard .kvcx-lead-meeting { border-left: 3px solid var(--vx-stage-meeting); }
+.kimos-vcard .kvcx-lead-converted { border-left: 3px solid var(--vx-ok); }
+.kimos-vcard .kvcx-lead-lost, .kimos-vcard .kvcx-lead-archived { opacity: .78; }
+.kimos-vcard .kvcx-lead-due { box-shadow: inset 0 0 0 1px var(--vx-err); }
+.kimos-vcard .kvcx-chip-origin { background: color-mix(in srgb, var(--vx-accent) 14%, transparent); color: var(--vx-accent); }
+.kimos-vcard .kvcx-chip-due { background: color-mix(in srgb, var(--vx-err) 14%, transparent); color: var(--vx-err); }
+.kimos-vcard .kvcx-hist { font-size: 11.5px; color: var(--vx-muted); }
+.kimos-vcard .kvcx-hist summary { cursor: pointer; font-weight: 600; }
+.kimos-vcard .kvcx-hist ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 3px; }
+.kimos-vcard .kvcx-hist li { display: flex; flex-wrap: wrap; gap: 6px; }
+.kimos-vcard .kvcx-seg-s button { font-size: 11.5px; padding: 4px 8px; }
+.kimos-vcard .kvcx-reco ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 12.5px; }
+.kimos-vcard .kvcx-reco { border-color: color-mix(in srgb, var(--vx-accent) 40%, var(--vx-border)); }
+.kimos-vcard .kvcx-bar-row .kvcx-bar-lw { white-space: nowrap; }
+.kimos-vcard .kvcx-bars:has(.kvcx-bar-lw) .kvcx-bar-row { grid-template-columns: minmax(150px, 210px) 1fr 34px; }
+.kimos-vcard .kvcx-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.kimos-vcard .kvcx-table th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--vx-muted); padding: 4px 6px; border-bottom: 1px solid var(--vx-border); }
+.kimos-vcard .kvcx-table td { padding: 5px 6px; border-bottom: 1px solid var(--vx-soft); }
+.kimos-vcard .kvcx-table td:not(:first-child), .kimos-vcard .kvcx-table th:not(:first-child) { text-align: right; }
+.kimos-vcard .kvcx-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+.kimos-vcard .kvcx-stage-k { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--vx-soft); border-left: 3px solid var(--vx-border); font-size: 11px; color: var(--vx-muted); }
+.kimos-vcard .kvcx-stage-k strong { font-size: 18px; color: var(--vx-fg); }
+.kimos-vcard .kvcx-due strong { color: var(--vx-err); font-size: 11px; }
+.kimos-vcard .kvcx-day-lead { fill: var(--vx-ok); }
+.kimos-vcard .kvcx-body-wide { grid-template-columns: minmax(0, 1fr); }
+.kimos-vcard .kvcx-body-wide .kvcx-editor { border-right: 0; }
+.kimos-vcard .kvcx-body-wide .kvcx-pane { max-width: 1100px; margin: 0 auto; width: 100%; }
+.kimos-vcard .kvcx-body-wide .kvcx-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) { .kimos-vcard .kvcx-body-wide .kvcx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kimos-vcard .kvcx-body-wide .kvcx-leads { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; align-items: start; }

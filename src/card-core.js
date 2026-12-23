@@ -121,6 +121,8 @@ var KVC = (function () {
   var EN = {
    "Actual": "Reset",
    "Al escanear se abre directamente ": "Scanning opens ",
+   "Al escanear se abre ": "Scanning opens ",
+   " (pasa un instante por tu tarjeta para contarlo en el Informe).": " (it briefly passes through your card so the scan is counted in the Report).",
    "Al escanear se abre tu tarjeta digital con todos tus canales.": "Scanning opens the digital card with every contact channel.",
    "Apunta la cámara de cualquier teléfono para abrir instantáneamente la tarjeta virtual y canales de contacto.": "Point any phone camera here to instantly open the digital card and contact channels.",
    "Cambiar tema": "Toggle theme",
@@ -481,6 +483,19 @@ var KVC = (function () {
   /* Un QR solo vale si abre algo REAL en otro teléfono: https público.
      Se rechazan blob:, file:, data:, localhost y redes locales, que en la
      pantalla de quien lo genera funcionan y en la cámara de otro no. */
+  /* ── Origen (v2.4) ──
+     Cada QR y cada enlace lleva ?src= con el lugar donde se mostró (qr, pdf,
+     lock, link, nfc, app-nfc, app-qr): el Informe atribuye a cada origen
+     sus aperturas, toques y prospectos. */
+  function stripTrack(u) {
+    return String(u || '').replace(/([?&])(src|go|app|nfc)=[^&#]*&?/g, '$1').replace(/[?&]$/, '').replace(/\?&/, '?');
+  }
+  function withSrc(u, src) {
+    if (!/^https?:\/\//i.test(u || '') || !src) return u;
+    var c = stripTrack(u);
+    return c + (c.indexOf('?') >= 0 ? '&' : '?') + 'src=' + encodeURIComponent(src);
+  }
+
   function checkQrUrl(u) {
     var s = str(u, 2000);
     if (!s) return { ok: false, reason: 'Falta el enlace de destino.' };
@@ -710,7 +725,13 @@ var KVC = (function () {
     var R = function (s) { return resolveImg(s, opts.resolve); };
     var here = typeof location !== 'undefined' ? location.href.split('#')[0] : '';
     var baseQr = [opts.qrUrl, p.publicUrl, here, links(p).website].filter(function (u) { return u && checkQrUrl(u).ok; })[0] || 'https://figit.ai';
-    var qrUrl = baseQr;
+    // ¿El QR abre la tarjeta? (Si cae al sitio web, no se marca el origen.)
+    var isCard = baseQr !== links(p).website && baseQr !== 'https://figit.ai';
+    baseQr = stripTrack(baseQr);
+    var tagged = function (src) { return isCard ? withSrc(baseQr, src) : baseQr; };
+    var qrCard = tagged(opts.qrSrc || 'qr');
+    var linkUrl = tagged('link');
+    var qrUrl = qrCard;
     var ch = channels(p, lang);
     var L = links(p, lang);
     var dark = false;
@@ -721,6 +742,7 @@ var KVC = (function () {
     var canNfc = typeof window !== 'undefined' && 'NDEFReader' in window && !opts.preview;
     // Origen de la visita: ?src=nfc lo graban las etiquetas NFC; sirve para Medición.
     var srcTag = String(opts.src || qs.get('src') || '').replace(/[^\w-]/g, '').slice(0, 20);
+    var goKey = ['whatsapp', 'website', 'instagram', 'linkedin', 'email', 'phone', 'maps'].indexOf(qs.get('go') || '') >= 0 ? qs.get('go') : '';
     var view = ['card', 'qr', 'nfc'].indexOf(opts.view) >= 0 ? opts.view : (nfcOn ? 'nfc' : 'hub');
     var cleanups = [];
 
@@ -756,7 +778,7 @@ var KVC = (function () {
     }
     function lockPng(device) {
       track('qr');
-      lockscreenImage(profile, { device: device, qrUrl: baseQr, resolve: opts.resolve, lang: lang })
+      lockscreenImage(profile, { device: device, qrUrl: tagged('lock'), resolve: opts.resolve, lang: lang })
         .then(function (b) { download('Fondo_QR_' + device + '_' + slug(p.name) + '.png', b); toast(_('Fondo listo: ponlo como pantalla de bloqueo desde la galería.')); })
         .catch(function () { toast(_('No se pudo generar el PNG')); });
     }
@@ -768,7 +790,7 @@ var KVC = (function () {
     }
     function onShare() {
       track('share');
-      var data = { title: p.name + ' · ' + p.company, text: _('Te comparto mi tarjeta de contacto digital.'), url: qrUrl };
+      var data = { title: p.name + ' · ' + p.company, text: _('Te comparto mi tarjeta de contacto digital.'), url: linkUrl };
       if (navigator.share && !opts.preview) { navigator.share(data).catch(function () { }); return; }
       openModal(shareModal());
     }
@@ -784,7 +806,7 @@ var KVC = (function () {
       modalHost.replaceChildren(back);
     }
     function shareModal() {
-      var msg = _('Hola, te comparto la tarjeta digital de ') + p.name + ' (' + p.title + ', ' + p.company + '): ' + qrUrl;
+      var msg = _('Hola, te comparto la tarjeta digital de ') + p.name + ' (' + p.title + ', ' + p.company + '): ' + linkUrl;
       var opt = function (href, icn, cls, label) {
         return a(href, 'kvc-share-opt ' + cls, null, [h('span', { class: 'kvc-share-ic' }, icon(icn)), h('span', { text: label })]);
       };
@@ -793,13 +815,13 @@ var KVC = (function () {
         h('p', { class: 'kvc-modal-s', text: _('Envía tu tarjeta digital por el canal que prefieras.') }),
         h('div', { class: 'kvc-share-grid' },
           opt('https://wa.me/?text=' + encodeURIComponent(msg), 'whatsapp', 'kvc-c-whatsapp', 'WhatsApp'),
-          opt('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(qrUrl), 'linkedin', 'kvc-c-linkedin', 'LinkedIn'),
+          opt('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(linkUrl), 'linkedin', 'kvc-c-linkedin', 'LinkedIn'),
           opt('mailto:?subject=' + encodeURIComponent(_('Tarjeta digital · ') + p.name) + '&body=' + encodeURIComponent(msg), 'mail', 'kvc-c-email', _('Correo')),
           h('button', { type: 'button', class: 'kvc-share-opt kvc-c-qr', on: { click: function () { modalHost.replaceChildren(); setView('qr'); } } },
             h('span', { class: 'kvc-share-ic' }, icon('qr-code')), h('span', { text: _('Código QR') }))),
         h('div', { class: 'kvc-copy' },
-          h('input', { class: 'kvc-input', value: qrUrl, readonly: true, 'aria-label': _('Enlace de la tarjeta') }),
-          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(qrUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar') }))));
+          h('input', { class: 'kvc-input', value: linkUrl, readonly: true, 'aria-label': _('Enlace de la tarjeta') }),
+          h('button', { type: 'button', class: 'kvc-btn-s', on: { click: function () { copy(linkUrl, _('Enlace copiado')); } } }, icon('copy'), h('span', { text: _('Copiar') }))));
     }
     var installEvt = null;
     function onBip(e) { e.preventDefault(); installEvt = e; }
@@ -959,7 +981,7 @@ var KVC = (function () {
         ref: (typeof document !== 'undefined' && document.referrer ? String(document.referrer).split('/')[2] || '' : '').slice(0, 80),
         mobile: /Mobi|Android|iPhone/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? '1' : '0',
         m: (opts.member && opts.member.key) || '',
-        src: srcTag
+        src: srcTag, go: goKey
       });
       stats.sent = true; stats.dirty = false; stats.clicks = []; stats.saved = 0; stats.shared = 0; stats.qr = 0; stats.lead = '';
       try {
@@ -976,6 +998,13 @@ var KVC = (function () {
       // Quien abre y se queda mirando sin cambiar de app también cuenta.
       var firstT = setTimeout(function () { if (!stats.sent) flushStats(true); }, 15000);
       cleanups.push(function () { clearTimeout(firstT); });
+    }
+    // QR directo a un canal (…?go=whatsapp): se cuenta y se abre el canal.
+    if (goKey && L[goKey] && !opts.preview && typeof location !== 'undefined') {
+      track(goKey);
+      flushStats(true);
+      var goT = setTimeout(function () { try { location.replace(L[goKey]); } catch (e) { /* queda la tarjeta */ } }, 150);
+      cleanups.push(function () { clearTimeout(goT); });
     }
 
     /* «Déjame tus datos» (v1.2). Con gateway (tarjeta publicada en KIMOS) el
@@ -1164,11 +1193,15 @@ var KVC = (function () {
     var urlMsg = h('small', { class: 'kvc-field-err' });
     // Destinos sugeridos: todos son enlaces https reales que abren el canal
     // directamente al escanear. La tarjeta digital es el destino por defecto.
-    var dests = [{ key: 'card', icon: 'contact', label: _('Tarjeta digital'), url: baseQr }];
-    if (L.whatsapp) dests.push({ key: 'whatsapp', icon: 'whatsapp', label: 'WhatsApp', url: L.whatsapp });
-    if (L.website) dests.push({ key: 'website', icon: 'globe', label: _('Sitio web'), url: L.website });
-    if (L.instagram) dests.push({ key: 'instagram', icon: 'instagram', label: 'Instagram', url: L.instagram });
-    if (L.linkedin) dests.push({ key: 'linkedin', icon: 'linkedin', label: 'LinkedIn', url: L.linkedin });
+    // Con medición activa, los QR a un canal pasan un instante por la tarjeta
+    // (…?go=whatsapp&src=qr): se cuenta el escaneo y se abre el canal.
+    var measured = !!opts.statsEndpoint && isCard && /^https?:\/\//.test(baseQr);
+    var via = function (k) { return measured ? baseQr + (baseQr.indexOf('?') >= 0 ? '&' : '?') + 'go=' + k + '&src=' + (opts.qrSrc || 'qr') : L[k]; };
+    var dests = [{ key: 'card', icon: 'contact', label: _('Tarjeta digital'), url: qrCard }];
+    if (L.whatsapp) dests.push({ key: 'whatsapp', icon: 'whatsapp', label: 'WhatsApp', url: via('whatsapp') });
+    if (L.website) dests.push({ key: 'website', icon: 'globe', label: _('Sitio web'), url: via('website') });
+    if (L.instagram) dests.push({ key: 'instagram', icon: 'instagram', label: 'Instagram', url: via('instagram') });
+    if (L.linkedin) dests.push({ key: 'linkedin', icon: 'linkedin', label: 'LinkedIn', url: via('linkedin') });
     if (p.name && (p.phone || p.email)) dests.push({ key: 'vcard', icon: 'user-plus', label: _('Contacto sin internet'), url: vcardLite(p) });
     var destBtns = [];
     var destHint = h('small', { class: 'kvc-dest-hint' });
@@ -1178,6 +1211,7 @@ var KVC = (function () {
       destHint.textContent = !cur ? _('Destino personalizado.')
         : cur.key === 'card' ? _('Al escanear se abre tu tarjeta digital con todos tus canales.')
         : cur.key === 'vcard' ? _('El contacto va dentro del QR: se guarda en la agenda sin conexión.')
+        : measured ? _('Al escanear se abre ') + cur.label + _(' (pasa un instante por tu tarjeta para contarlo en el Informe).')
         : _('Al escanear se abre directamente ') + cur.label + '.';
     }
     function setDest(u) {
@@ -1194,9 +1228,9 @@ var KVC = (function () {
     }));
     urlInput.addEventListener('input', function () {
       var v = urlInput.value.trim();
-      var c = checkQrUrl(v || baseQr);
+      var c = checkQrUrl(v || qrCard);
       urlMsg.textContent = c.ok ? (c.warn || '') : c.reason + _(' El QR sigue apuntando a ') + qrUrl;
-      if (c.ok) { qrUrl = v || baseQr; paintQr(); }
+      if (c.ok) { qrUrl = v || qrCard; paintQr(); }
       markDest();
     });
     markDest();
@@ -1211,7 +1245,7 @@ var KVC = (function () {
           h('label', null, h('span', { text: _('Enlace de Destino del QR:') }), h('em', { text: '100% Dinámico' })),
           destRow,
           h('div', { class: 'kvc-field-row' }, urlInput,
-            h('button', { type: 'button', class: 'kvc-reset', title: _('Volver a la tarjeta digital'), on: { click: function () { setDest(baseQr); } } }, _('Actual'))),
+            h('button', { type: 'button', class: 'kvc-reset', title: _('Volver a la tarjeta digital'), on: { click: function () { setDest(qrCard); } } }, _('Actual'))),
           destHint,
           urlMsg,
           h('small', { text: _('Puedes personalizar el enlace a tu propio dominio si lo requieres. Solo se aceptan direcciones https:// públicas.') })),
@@ -1230,8 +1264,7 @@ var KVC = (function () {
        iPhone se graba con la app NFC Tools pegando el mismo enlace. */
     var nfcView = null;
     if (nfcOn) {
-      var withSrc = function (u) { return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'src=nfc'; };
-      var nfcCard = withSrc(baseQr.replace(/([?&])nfc=1&?/, '$1').replace(/[?&]$/, ''));
+      var nfcCard = withSrc(baseQr, 'nfc');
       var payloads = [
         { key: 'card', icon: 'contact', label: _('Mi página de perfil'), sub: _('Abre tu tarjeta con todos tus canales. Recomendado.'), type: 'url', value: nfcCard }
       ];
@@ -1656,6 +1689,8 @@ var KVC = (function () {
     h: h,
     icon: icon,
     checkQrUrl: checkQrUrl,
+    stripTrack: stripTrack,
+    withSrc: withSrc,
     qrSvg: qrSvg,
     qrPng: qrPng,
     saveVcf: saveVcf,

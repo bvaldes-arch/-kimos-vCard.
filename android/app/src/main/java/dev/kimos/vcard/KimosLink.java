@@ -81,6 +81,33 @@ public final class KimosLink {
         return u.getScheme() + "://" + u.getRawAuthority() + apiBase + "/api/public/app/" + URLEncoder.encode(param(cardUrl, "i"), "UTF-8") + "/definition";
     }
 
+    /** Gateway público de la instancia: …/api/public/app/{instancia}/submit/{canal}. */
+    public static String submitUrl(String cardUrl, String channel) throws Exception {
+        String def = definitionUrl(cardUrl);
+        return def.substring(0, def.length() - "definition".length()) + "submit/" + channel;
+    }
+
+    /**
+     * Envía un registro al gateway (lo mismo que hace el formulario de la tarjeta).
+     * Devuelve el código HTTP: 2xx = recibido, 429 = demasiados seguidos (reintentar luego).
+     */
+    public static int post(String url, JSONObject body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "text/plain;charset=UTF-8");
+        c.setRequestProperty("Accept", "application/json");
+        byte[] b = body.toString().getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(b.length);
+        c.getOutputStream().write(b);
+        c.getOutputStream().close();
+        int code = c.getResponseCode();
+        try { (code < 400 ? c.getInputStream() : c.getErrorStream()).close(); } catch (Exception ignored) { }
+        return code;
+    }
+
     /** Descarga la ficha publicada. Se llama fuera del hilo de la interfaz. */
     public static Result fetch(String cardUrl) throws Exception {
         String key = param(cardUrl, "m");

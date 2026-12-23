@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.NFC" />
-    <!-- Solo para leer tu ficha publicada en KIMOS al vincular. -->
+    <!-- Para leer tu ficha publicada en KIMOS y enviarle tus contactos (Prospectos e Informe). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- NFC es opcional: sin NFC la app sigue mostrando el QR, el widget y el fondo. -->
@@ -31,6 +31,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="kimosvcard" />
+            </intent-filter>
+            <!-- Anotar un contacto compartido desde la agenda u otra app (.vcf). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/x-vcard" />
+                <data android:mimeType="text/vcard" />
             </intent-filter>
         </activity>
 

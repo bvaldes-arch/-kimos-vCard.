@@ -25,6 +25,8 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const URL_PUBLICA = process.env.KVC_PUBLIC_URL || pkg.kvc.publicUrl;
+// El QR y los enlaces del PDF llevan ?src=pdf: el Informe cuenta aparte lo que llega desde el PDF.
+const URL_PDF = URL_PUBLICA + (URL_PUBLICA.includes('?') ? '&' : '?') + 'src=pdf';
 const OUT = path.join(ROOT, 'docs', 'Bryan_Valdes_FIGIT_Tarjeta_Digital.pdf');
 const core = fs.readFileSync(path.join(ROOT, 'app/kimos-vcard/assets/kvc-core.js'), 'utf8');
 const jsqr = fs.readFileSync(path.join(ROOT, 'tools/vendor/jsQR.js'), 'utf8');
@@ -99,7 +101,7 @@ function page1Html() {
 <script>
 (function(){
   var P = KVC.normalize(Object.assign({}, KVC.DEFAULT_PROFILE, ${JSON.stringify(IMGS)}, { publicUrl: ${JSON.stringify(URL_PUBLICA)} }));
-  var L = KVC.links(P), h = KVC.h, I = KVC.icon, U = ${JSON.stringify(URL_PUBLICA)};
+  var L = KVC.links(P), h = KVC.h, I = KVC.icon, U = ${JSON.stringify(URL_PDF)};
   var qr = KVC.qrSvg(U, { dark: P.theme.ink, logo: P.logoMark });
   function contour(cls){ var s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox','0 0 600 600'); s.setAttribute('class',cls); s.setAttribute('fill','none'); s.setAttribute('stroke','currentColor');
     for (var i=0;i<6;i++){ var o=i*20,y=100+i*30,p=document.createElementNS('http://www.w3.org/2000/svg','path'); p.setAttribute('d','M'+(50+o)+' 300 C '+(150+o/2)+' '+y+', '+(350-o/2)+' '+y+', '+(550-o)+' 300 C '+(450-o)+' '+(600-y)+', '+(250+o/2)+' '+(600-y)+', '+(50+o)+' 300'); p.setAttribute('stroke-width','1.4'); s.appendChild(p);} return s; }
@@ -133,10 +135,10 @@ function page2Html() {
 <script>
 KVC.injectCss();
 var P = Object.assign({}, KVC.DEFAULT_PROFILE, ${JSON.stringify(IMGS)}, { publicUrl: ${JSON.stringify(URL_PUBLICA)} });
-KVC.mount(document.getElementById('r'), P, { view: 'card', storage: false, qrUrl: ${JSON.stringify(URL_PUBLICA)} });
+KVC.mount(document.getElementById('r'), P, { view: 'card', storage: false, qrUrl: ${JSON.stringify(URL_PUBLICA)}, qrSrc: 'pdf' });
 var cap = document.createElement('p'); cap.className = 'p2cap';
 cap.append('Toca cualquier dato para contactarme · ');
-var a = document.createElement('a'); a.href = ${JSON.stringify(URL_PUBLICA)}; a.textContent = 'Ver tarjeta digital'; cap.append(a);
+var a = document.createElement('a'); a.href = ${JSON.stringify(URL_PDF)}; a.textContent = 'Ver tarjeta digital'; cap.append(a);
 document.querySelector('.kvc-cardview').appendChild(cap);
 </script></body></html>`;
 }
@@ -160,7 +162,7 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.setContent(page1Html(), { waitUntil: 'load' });
 await page.waitForTimeout(300);
 const got1 = await decode(page, '#qr svg');
-if (got1 !== URL_PUBLICA) throw new Error('El QR de la página 1 decodifica «' + got1 + '», no «' + URL_PUBLICA + '»');
+if (got1 !== URL_PDF) throw new Error('El QR de la página 1 decodifica «' + got1 + '», no «' + URL_PDF + '»');
 console.log('✔ QR página 1 (con isotipo) →', got1);
 await page.screenshot({ path: path.join(tmp, 'p1.png') });
 await page.pdf({ path: path.join(tmp, 'p1.pdf'), width: '420px', height: '960px', printBackground: true, pageRanges: '1' });
@@ -169,7 +171,7 @@ await page.setViewportSize({ width: 900, height: 520 });
 await page.setContent(page2Html(), { waitUntil: 'load' });
 await page.waitForTimeout(400);
 const got2 = await decode(page, '.kvc-front-qrbox svg');
-if (got2 !== URL_PUBLICA) throw new Error('El QR de la página 2 decodifica «' + got2 + '»');
+if (got2 !== URL_PDF) throw new Error('El QR de la página 2 decodifica «' + got2 + '»');
 console.log('✔ QR página 2 →', got2);
 await page.screenshot({ path: path.join(tmp, 'p2.png') });
 await page.pdf({ path: path.join(tmp, 'p2.pdf'), width: '900px', height: '520px', printBackground: true, pageRanges: '1' });
@@ -178,7 +180,7 @@ await page.setContent(`<!doctype html><meta charset="utf-8"><body><script>${core
 const og = await page.evaluate(async ([imgs, url]) => {
   const b = await KVC.shareImage(Object.assign({}, KVC.DEFAULT_PROFILE, imgs), { qrUrl: url });
   return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
-}, [IMGS, URL_PUBLICA]);
+}, [IMGS, URL_PUBLICA + (URL_PUBLICA.includes('?') ? '&' : '?') + 'src=qr']);
 fs.writeFileSync(path.join(ROOT, 'docs', 'og.png'), Buffer.from(og.split(',')[1], 'base64'));
 console.log('✔ docs/og.png (vista previa al compartir)');
 await browser.close();
